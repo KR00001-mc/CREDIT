@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>クレカ引き落とし・予算管理</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <h1>クレカ・予算管理</h1>
+        <p class="subtitle">15日締め / 翌月10日払い（休日補正対応）</p>
+      </div>
+      <button type="button" class="btn-help" id="openTutorialBtn">使い方</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="action-banner" id="todayActionBanner">
+      <div class="action-banner-title" id="actionBannerTitle">本日のステータス確認中</div>
+      <p class="action-banner-desc" id="actionBannerDesc"></p>
+      <div class="schedule-pills" id="schedulePills"></div>
+    </section>
+
+    <section class="card calendar-card">
+      <div class="calendar-header">
+        <button type="button" class="cal-nav-btn" id="prevMonthBtn">前月</button>
+        <div class="cal-title-wrap">
+          <h2 id="calendarMonthTitle">2026年12月</h2>
+          <button type="button" class="cal-today-btn" id="todayMonthBtn">今月</button>
+        </div>
+        <button type="button" class="cal-nav-btn" id="nextMonthBtn">翌月</button>
+      </div>
+
+      <div class="calendar-legend">
+        <span class="legend-item"><i class="dot dot-salary"></i>給料日</span>
+        <span class="legend-item"><i class="dot dot-pay"></i>引落日</span>
+        <span class="legend-item"><i class="dot dot-close"></i>締め日</span>
+        <span class="legend-item"><i class="dot dot-spend"></i>利用記録</span>
+      </div>
+
+      <div class="calendar-weekdays">
+        <span class="sun">日</span>
+        <span>月</span>
+        <span>火</span>
+        <span>水</span>
+        <span>木</span>
+        <span>金</span>
+        <span class="sat">土</span>
+      </div>
+
+      <div class="calendar-grid" id="calendarGrid"></div>
+
+      <div class="selected-day-panel" id="selectedDayPanel">
+        <div class="selected-day-header">
+          <strong id="selectedDateLabel">選択日のイベント</strong>
+          <span class="selected-day-badge" id="selectedCycleTag"></span>
+        </div>
+        <ul class="selected-event-list" id="selectedEventList"></ul>
+      </div>
+    </section>
+
+    <section class="card alert-card" id="nextPaymentCard">
+      <div class="card-header">
+        <span class="badge badge-primary" id="nextPayDateLabel">次回 引き落とし予定</span>
+        <span class="status-text" id="closingStatusText">集計中</span>
+      </div>
+      <div class="big-amount" id="nextPayTotal">¥0</div>
+      <p class="helper-text" id="nextPayPeriodText">対象利用期間: --/-- 〜 --/--</p>
+      <p class="helper-text shift-note hidden" id="nextPayShiftNote"></p>
+      
+      <div class="breakdown-box">
+        <h3>予算別の引き落とし充当内訳（口座に残す額）</h3>
+        <ul class="breakdown-list" id="nextPayBreakdown"></ul>
+      </div>
+
+      <button type="button" class="btn btn-outline btn-sm" id="markPaidBtn">
+        この月の引き落とし完了を記録する
+      </button>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>翌々月 引き落とし予定（来月給与分）</h2>
+      </div>
+      <div class="sub-amount" id="futurePayTotal">¥0</div>
+      <p class="helper-text" id="futurePayPeriodText">対象利用期間: --/-- 〜 --/--</p>
+      <ul class="breakdown-list compact" id="futurePayBreakdown"></ul>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>今月の予算設定・残高状況</h2>
+        <button type="button" class="btn btn-text" id="toggleBudgetEditBtn">予算を編集</button>
+      </div>
+
+      <form id="budgetForm" class="budget-form hidden">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="budgetFree">自由費（基本枠）</label>
+            <input type="number" id="budgetFree" min="0" step="100" required>
+          </div>
+          <div class="form-group">
+            <label for="budgetMc">マクド（基本枠）</label>
+            <input type="number" id="budgetMc" min="0" step="100" required>
+          </div>
+          <div class="form-group">
+            <label for="budgetTravel">海外旅行積立貯金</label>
+            <input type="number" id="budgetTravel" min="0" step="100" required>
+          </div>
+          <div class="form-group">
+            <label for="budgetSaving">普通貯金</label>
+            <input type="number" id="budgetSaving" min="0" step="100" required>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">予算を保存</button>
+        </div>
+      </form>
+
+      <div class="budget-list" id="budgetList"></div>
+    </section>
+
+    <section class="card">
+      <h2>クレカ利用を記録する</h2>
+      <form id="expenseForm">
+        <div class="form-group">
+          <label for="useDate">利用日</label>
+          <input type="date" id="useDate" required>
+          <small class="date-hint" id="cyclePreview">引き落とし日を自動判定します</small>
+        </div>
+
+        <div class="form-group">
+          <label for="category">充当する予算枠</label>
+          <select id="category" required>
+            <option value="free">自由費（基本）</option>
+            <option value="mc">マクド（基本）</option>
+            <option value="travel">海外旅行積立貯金</option>
+            <option value="saving">普通貯金</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="amount">金額（円）</label>
+          <input type="number" id="amount" min="1" placeholder="例: 1500" required>
+        </div>
+
+        <div class="form-group">
+          <label for="memo">内容・メモ</label>
+          <input type="text" id="memo" placeholder="例: Amazon、JR切符、マックなど" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">利用履歴に追加</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>利用履歴一覧</h2>
+        <select id="filterCycle" class="filter-select">
+          <option value="unpaid">未引き落としのみ</option>
+          <option value="all">すべて表示</option>
+        </select>
+      </div>
+      <ul class="history-list" id="historyList"></ul>
+    </section>
+
+    <section class="card cycle-guide-card">
+      <h2>支払い・休日補正ルール早見表</h2>
+      <div class="timeline-box">
+        <div class="timeline-row">
+          <span class="tl-badge">毎月10日</span>
+          <span class="tl-text">クレカ引落日（土日祝の場合は<strong>翌営業日に後ろ倒し</strong>）</span>
+        </div>
+        <div class="timeline-row">
+          <span class="tl-badge accent">毎月15日</span>
+          <span class="tl-text">給与振込日（土日祝の場合は<strong>直前の平日に前倒し</strong>）</span>
+        </div>
+        <div class="timeline-row">
+          <span class="tl-badge">15日締め</span>
+          <span class="tl-text">15日までの利用が翌月10日払い、16日以降が翌々月10日払い</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop hidden" id="tutorialModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="step-indicator" id="stepIndicator">STEP 1 / 4</span>
+        <button type="button" class="modal-close" id="closeTutorialBtn">閉じる</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="tutorial-step" data-step="1">
+          <h3>このアプリの目的</h3>
+          <p>クレジットカードの<strong>「15日締め・翌月10日払い」</strong>と、給与の<strong>「15日支給」</strong>のズレによる残高不足を防ぐための管理アプリです。</p>
+          <div class="guide-box">
+            <strong>カレンダー＆休日補正に自動対応：</strong><br>
+            ・給料日（15日）が土日祝なら<strong>前倒し</strong><br>
+            ・引落日（10日）が土日祝なら<strong>後ろ倒し</strong><br>
+            カレンダー上でその日のイベントをすぐ確認できます。
+          </div>
+        </div>
+
+        <div class="tutorial-step hidden" data-step="2">
+          <h3>ステップ1：毎月10日頃（給与明細が出たら）</h3>
+          <p>給与明細が出たら、分配表で決めた各予算額を<strong>「予算を編集」</strong>に入力します。</p>
+          <ul class="guide-list">
+            <li><strong>自由費・マクド</strong>：普段のクレカ利用の基本枠</li>
+            <li><strong>海外旅行積立・普通貯金</strong>：高額決済や特別支出の充当枠</li>
+          </ul>
+        </div>
+
+        <div class="tutorial-step hidden" data-step="3">
+          <h3>ステップ2：クレカを使ったらすぐ記録</h3>
+          <p>カードで支払ったら、<strong>「利用日」「どの予算から出すか」「金額」</strong>を入力します。</p>
+          <div class="guide-box">
+            <strong>前倒し給料日の注意点：</strong><br>
+            15日が土日祝で給料日が13日(金)などに前倒しになっても、クレカの締め日は15日です。給料日〜15日の間にクレカを使うと翌月10日引落額が増えるため、必ず記録してください。
+          </div>
+        </div>
+
+        <div class="tutorial-step hidden" data-step="4">
+          <h3>ステップ3：給料日 ＆ 引落日の行動</h3>
+          <ul class="guide-list">
+            <li><strong>実際の給料日（緑バッジの日）</strong>：画面の「次回引き落とし予定」の金額を引き落とし口座に残し、残りを貯金口座へ移します。</li>
+            <li><strong>実際の引落日（赤バッジの日）</strong>：引き落としが終わったら「引き落とし完了を記録する」を押してリセットします。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-sm" id="prevStepBtn">戻る</button>
+        <button type="button" class="btn btn-primary btn-sm" id="nextStepBtn">次へ</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
