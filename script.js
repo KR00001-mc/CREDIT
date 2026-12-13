@@ -12,7 +12,8 @@ const ACCOUNT_DEFS = [
     name: '自由費',
     note: '日常決済・ATM引出・PayPay振替元',
     defaultBalance: 27194,
-    goal: null
+    goal: null,
+    displayMode: 'usable'
   },
   {
     id: 'mc',
@@ -20,7 +21,8 @@ const ACCOUNT_DEFS = [
     name: 'マクド',
     note: 'マクド専用予算枠',
     defaultBalance: 3000,
-    goal: null
+    goal: null,
+    displayMode: 'usable'
   },
   {
     id: 'travel',
@@ -28,7 +30,8 @@ const ACCOUNT_DEFS = [
     name: '海外旅行積立貯金',
     note: '旅行決済・積立用',
     defaultBalance: 46000,
-    goal: 200000
+    goal: 200000,
+    displayMode: 'usable'
   },
   {
     id: 'debt',
@@ -36,7 +39,8 @@ const ACCOUNT_DEFS = [
     name: '父親借金返済',
     note: '現金手渡し返済（新規借入はマイナス計上）',
     defaultBalance: 57571,
-    goal: 162033
+    goal: 162033,
+    displayMode: 'debt'
   },
   {
     id: 'nisa',
@@ -44,7 +48,8 @@ const ACCOUNT_DEFS = [
     name: 'NISA積立（オルカン）',
     note: '父親に毎月1万円を渡して代理運用',
     defaultBalance: 20000,
-    goal: 1000000
+    goal: 1000000,
+    displayMode: 'investment'
   },
   {
     id: 'saving',
@@ -52,7 +57,8 @@ const ACCOUNT_DEFS = [
     name: '普通貯金',
     note: 'サブスク引落・利子付与口座',
     defaultBalance: 10851,
-    goal: 200000
+    goal: 200000,
+    displayMode: 'usable'
   }
 ];
 
@@ -748,18 +754,45 @@ function renderAccounts() {
     const reserved = reservedByAcc[acc.id] || 0;
     const usable = rawBal - reserved;
 
+    let mainLabel = '実質使える額';
+    let mainAmount = usable;
+    let detailHtml = `
+      <div>現在残高: <strong>${formatYen(rawBal)}</strong></div>
+      <div>クレカ引落予約: ${formatYen(reserved)}</div>
+    `;
+
+    if (acc.displayMode === 'debt') {
+      const remainDebt = Math.max(0, (acc.goal || 0) - rawBal);
+      mainLabel = '返済累計額';
+      mainAmount = rawBal;
+      detailHtml = `
+        <div>借金総額: <strong>${formatYen(acc.goal || 0)}</strong></div>
+        <div>残り残債: ${formatYen(remainDebt)}</div>
+      `;
+    } else if (acc.displayMode === 'investment') {
+      const remainGoal = Math.max(0, (acc.goal || 0) - rawBal);
+      mainLabel = '積立運用累計';
+      mainAmount = rawBal;
+      detailHtml = `
+        <div>目標額: <strong>${formatYen(acc.goal || 0)}</strong></div>
+        <div>目標まであと: ${formatYen(remainGoal)}</div>
+      `;
+    }
+
     let goalHtml = '';
     if (acc.goal) {
       const percent = Math.min(100, Math.max(0, Math.round((rawBal / acc.goal) * 100)));
       const remainGoal = Math.max(0, acc.goal - rawBal);
+      const goalPrefix = acc.displayMode === 'debt' ? '返済率' : '達成率';
+      const remainPrefix = acc.displayMode === 'debt' ? '完済まであと' : 'あと';
       goalHtml = `
         <div class="goal-wrap">
           <div class="progress-bar">
             <div class="progress-fill" style="width: ${percent}%"></div>
           </div>
           <div class="goal-sub">
-            <span>目標 ${formatYen(acc.goal)}（達成率 ${percent}%）</span>
-            <span>あと ${formatYen(remainGoal)}</span>
+            <span>目標 ${formatYen(acc.goal)}（${goalPrefix} ${percent}%）</span>
+            <span>${remainPrefix} ${formatYen(remainGoal)}</span>
           </div>
         </div>
       `;
@@ -778,12 +811,11 @@ function renderAccounts() {
       </div>
       <div class="account-balances">
         <div>
-          <span class="helper-text">実質使える額</span>
-          <div class="bal-usable ${usable < 0 ? 'negative' : ''}">${formatYen(usable)}</div>
+          <span class="helper-text">${mainLabel}</span>
+          <div class="bal-usable ${mainAmount < 0 ? 'negative' : ''}">${formatYen(mainAmount)}</div>
         </div>
         <div class="bal-detail">
-          <div>現在残高: <strong>${formatYen(rawBal)}</strong></div>
-          <div>クレカ引落予約: ${formatYen(reserved)}</div>
+          ${detailHtml}
         </div>
       </div>
       ${goalHtml}
@@ -1137,7 +1169,7 @@ function initApp() {
       const accId = e.target.dataset.accId;
       const acc = getAccountDef(accId);
       const current = accountBalances[accId] || 0;
-      const input = prompt(`${acc.bank}（${acc.name}）の現在の実際の残高を入力してください:`, current);
+      const input = prompt(`${acc.bank}（${acc.name}）の現在の累計・残高を入力してください:`, current);
       if (input !== null && input.trim() !== '' && !isNaN(Number(input))) {
         accountBalances[accId] = Number(input);
         saveAccounts();
