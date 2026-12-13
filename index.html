@@ -9,161 +9,118 @@
 <body>
   <header class="app-header">
     <div class="header-inner">
-      <div>
-        <h1>クレカ・全口座資産管理</h1>
-        <p class="subtitle">15日締め / 翌月10日払い（休日補正・全口座連動）</p>
-      </div>
-      <button type="button" class="btn-help" id="openTutorialBtn">使い方</button>
+      <h1>クレカ・全口座資産管理</h1>
+      <button type="button" id="openTutorialBtn" class="help-btn">使い方</button>
     </div>
   </header>
 
   <main class="container">
-    <section class="action-banner" id="todayActionBanner">
-      <div class="action-banner-title" id="actionBannerTitle">本日のステータス確認中</div>
-      <p class="action-banner-desc" id="actionBannerDesc"></p>
+    <!-- 時期別アクションガイド -->
+    <section class="action-banner" id="actionBanner">
+      <div class="action-badge" id="actionBannerTitle">読み込み中...</div>
+      <p id="actionBannerDesc"></p>
       <div class="schedule-pills" id="schedulePills"></div>
     </section>
 
-    <section class="card todo-card" id="paydayTodoCard">
-      <div class="card-header">
+    <!-- 給料日ATM移動TODOリスト -->
+    <section class="card todo-card">
+      <div class="card-header-flex">
         <div>
-          <span class="badge badge-success" id="todoMonthBadge">今月給料日後のATM移動TODO</span>
-          <h2 class="mt-4">滋賀銀行からの引き出し・各行入金リスト</h2>
+          <span class="badge badge-todo" id="todoMonthBadge">今月給与分 ATM移動TODO</span>
+          <p class="helper-text" id="todoGuideText" style="margin-top: 4px;"></p>
         </div>
-        <button type="button" class="btn btn-text" id="resetTodoBtn">リセット</button>
+        <button type="button" id="resetTodoBtn" class="btn-outline-sm">未完了に戻す</button>
       </div>
-      <p class="helper-text" id="todoGuideText">給料日（15日または前倒し平日）の翌日・翌々日にATMで振り分け</p>
 
       <div class="todo-progress-wrap">
-        <div class="progress-bar">
-          <div class="progress-fill" id="todoProgressBar" style="width: 0%"></div>
-        </div>
-        <div class="goal-sub">
+        <div class="todo-progress-meta">
           <span id="todoProgressLabel">完了: 0 / 5 項目</span>
-          <span id="todoTotalWithdrawLabel">ATM引出目安: ¥61,000</span>
+          <span id="todoTotalWithdrawLabel">ATM引出合計: ¥0</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill todo-fill" id="todoProgressBar" style="width: 0%;"></div>
         </div>
       </div>
 
       <ul class="todo-list" id="paydayTodoList"></ul>
     </section>
 
-    <section class="card alert-card" id="nextPaymentCard">
-      <div class="card-header">
-        <span class="badge badge-primary" id="nextPayDateLabel">次回 引き落とし予定</span>
+    <!-- 次回引き落とし予定 -->
+    <section class="card highlight-card">
+      <div class="card-header-flex">
+        <span class="badge" id="nextPayDateLabel">次回引き落とし</span>
         <span class="status-text" id="closingStatusText">集計中</span>
       </div>
-      <div class="big-amount" id="nextPayTotal">¥0</div>
-      <p class="helper-text" id="nextPayPeriodText">対象利用期間: --/-- 〜 --/--</p>
-      <p class="helper-text shift-note hidden" id="nextPayShiftNote"></p>
-      
+      <div class="total-amount" id="nextPayTotal">¥0</div>
+      <p class="period-text" id="nextPayPeriodText">対象期間: -</p>
+      <p class="shift-note hidden" id="nextPayShiftNote"></p>
+
       <div class="breakdown-box">
-        <h3>口座・項目別の引き落とし充当内訳（引き落とし口座へ確保・移動する額）</h3>
+        <h3>口座・項目別の引き落とし充当内訳</h3>
         <ul class="breakdown-list" id="nextPayBreakdown"></ul>
       </div>
 
-      <button type="button" class="btn btn-outline btn-sm" id="markPaidBtn">
-        この月の引き落とし完了を記録（口座残高から精算）
+      <button type="button" id="markPaidBtn" class="btn btn-secondary">
+        この月の引き落とし完了を記録（各口座の現在残高から精算）
       </button>
     </section>
 
+    <!-- 翌々月引き落とし予定 -->
     <section class="card">
-      <div class="card-header">
-        <h2>全口座の現在残高・実質使える額</h2>
-        <button type="button" class="btn btn-text" id="toggleSalaryAllocBtn">給与一括分配</button>
+      <div class="card-header-flex">
+        <span class="badge badge-sub" id="futurePayDateLabel">翌々月引き落とし予定</span>
+        <span class="status-text">16日以降の利用分</span>
       </div>
-      <p class="helper-text mb-10">「実質使える額」＝ 口座残高 − 未引き落としクレカ利用分</p>
+      <div class="sub-amount" id="futurePayTotal">¥0</div>
+      <p class="period-text" id="futurePayPeriodText">対象期間: -</p>
+      <div class="breakdown-box">
+        <ul class="breakdown-list compact" id="futurePayBreakdown"></ul>
+      </div>
+    </section>
 
-      <form id="salaryAllocForm" class="budget-form hidden">
-        <div class="form-sub-header">
-          <strong>今月の給与分配を一括加算・TODO更新</strong>
-          <small>10日頃の給与明細確定時に各口座へ追加し、ATM移動TODOの金額も更新します</small>
+    <!-- 6口座・項目別残高管理 -->
+    <section class="card">
+      <div class="card-header-flex">
+        <h2>全口座の現在残高・実質使える額</h2>
+        <button type="button" id="toggleSalaryAllocBtn" class="btn-outline-sm">給与一括分配</button>
+      </div>
+      <p class="helper-text">現在残高から未引き落としのクレカ利用分を差し引いた「実質使える額」を自動計算します。</p>
+
+      <!-- 給与一括分配フォーム -->
+      <form id="salaryAllocForm" class="salary-alloc-panel hidden">
+        <h3>給与受取時の予算一括加算</h3>
+        <p class="helper-text">入力した金額が各口座残高に加算され、一番上の「ATM移動TODO」の金額も自動更新されます。</p>
+        <div class="alloc-grid">
+          <label>滋賀銀行（自由費）<input type="number" id="allocFree" value="27194" min="0"></label>
+          <label>滋賀銀行（マクド）<input type="number" id="allocMc" value="3000" min="0"></label>
+          <label>ソニー銀行（海外旅行）<input type="number" id="allocTravel" value="25000" min="0"></label>
+          <label>現金（父親借金返済）<input type="number" id="allocDebt" value="20000" min="0"></label>
+          <label>関西みらい（NISA）<input type="number" id="allocNisa" value="10000" min="0"></label>
+          <label>ゆうちょ（普通貯金）<input type="number" id="allocSaving" value="6000" min="0"></label>
         </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="allocFree">滋賀銀行（自由費）</label>
-            <input type="number" id="allocFree" value="27194" step="1">
-          </div>
-          <div class="form-group">
-            <label for="allocMc">滋賀銀行（マクド）</label>
-            <input type="number" id="allocMc" value="3000" step="1">
-          </div>
-          <div class="form-group">
-            <label for="allocTravel">ソニー銀行（海外旅行）</label>
-            <input type="number" id="allocTravel" value="25000" step="1">
-          </div>
-          <div class="form-group">
-            <label for="allocDebt">現金（父親借金返済）</label>
-            <input type="number" id="allocDebt" value="20000" step="1">
-          </div>
-          <div class="form-group">
-            <label for="allocNisa">関西みらい（NISA代理）</label>
-            <input type="number" id="allocNisa" value="10000" step="1">
-          </div>
-          <div class="form-group">
-            <label for="allocSaving">ゆうちょ（普通貯金）</label>
-            <input type="number" id="allocSaving" value="6000" step="1">
-          </div>
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary btn-block">各口座残高に加算 ＆ TODO金額を更新</button>
-        </div>
+        <button type="submit" class="btn btn-primary btn-block">各口座残高に加算 ＆ TODO金額を更新</button>
       </form>
 
       <div class="account-list" id="accountList"></div>
     </section>
 
+    <!-- カレンダー＆スケジュール -->
     <section class="card">
-      <h2>入出金・クレカ利用を記録する</h2>
-      <div class="tx-type-tabs" id="txTypeTabs">
-        <button type="button" class="tx-tab active" data-type="card">クレカ利用</button>
-        <button type="button" class="tx-tab" data-type="withdraw">即時出金・振替</button>
-        <button type="button" class="tx-tab" data-type="income">臨時収入・利子</button>
-      </div>
-
-      <form id="transactionForm">
-        <input type="hidden" id="txType" value="card">
-
-        <div class="form-group">
-          <label for="txDate">日付</label>
-          <input type="date" id="txDate" required>
-          <small class="date-hint" id="cyclePreview">引き落とし日を自動判定します</small>
-        </div>
-
-        <div class="form-group">
-          <label for="txAccount" id="txAccountLabel">充当する口座・項目</label>
-          <select id="txAccount" required></select>
-        </div>
-
-        <div class="form-group">
-          <label for="txAmount">金額（円）</label>
-          <input type="number" id="txAmount" min="1" placeholder="例: 1500" required>
-        </div>
-
-        <div class="form-group">
-          <label for="txMemo" id="txMemoLabel">内容・メモ</label>
-          <input type="text" id="txMemo" placeholder="例: Amazon、ATM引出、PayPayチャージ、サブスクなど" required>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block" id="txSubmitBtn">クレカ利用として記録する</button>
-      </form>
-    </section>
-
-    <section class="card calendar-card">
       <div class="calendar-header">
-        <button type="button" class="cal-nav-btn" id="prevMonthBtn">前月</button>
-        <div class="cal-title-wrap">
-          <h2 id="calendarMonthTitle">2026年12月</h2>
-          <button type="button" class="cal-today-btn" id="todayMonthBtn">今月</button>
+        <h2>スケジュール・カレンダー</h2>
+        <div class="calendar-nav">
+          <button type="button" id="prevMonthBtn" class="cal-nav-btn">＜</button>
+          <span id="calendarMonthTitle" class="cal-month-title">2026年12月</span>
+          <button type="button" id="nextMonthBtn" class="cal-nav-btn">＞</button>
+          <button type="button" id="todayMonthBtn" class="btn-outline-sm">今月</button>
         </div>
-        <button type="button" class="cal-nav-btn" id="nextMonthBtn">翌月</button>
       </div>
 
       <div class="calendar-legend">
-        <span class="legend-item"><i class="dot dot-salary"></i>給料日</span>
-        <span class="legend-item"><i class="dot dot-pay"></i>引落日</span>
-        <span class="legend-item"><i class="dot dot-close"></i>締め日</span>
-        <span class="legend-item"><i class="dot dot-spend"></i>クレカ/出金</span>
-        <span class="legend-item"><i class="dot dot-income"></i>入金/利子</span>
+        <span class="legend-item"><i class="dot dot-salary"></i>給料日(15日/前倒し)</span>
+        <span class="legend-item"><i class="dot dot-pay"></i>引落日(10日/後ろ倒し)</span>
+        <span class="legend-item"><i class="dot dot-close"></i>締め日(15日)</span>
+        <span class="legend-item"><i class="dot dot-spend"></i>利用・出金</span>
       </div>
 
       <div class="calendar-weekdays">
@@ -175,105 +132,133 @@
         <span>金</span>
         <span class="sat">土</span>
       </div>
-
       <div class="calendar-grid" id="calendarGrid"></div>
 
       <div class="selected-day-panel" id="selectedDayPanel">
         <div class="selected-day-header">
-          <strong id="selectedDateLabel">選択日のイベント</strong>
-          <span class="selected-day-badge" id="selectedCycleTag"></span>
+          <strong id="selectedDateLabel">選択日の詳細</strong>
+          <span id="selectedCycleTag" class="cycle-tag"></span>
         </div>
         <ul class="selected-event-list" id="selectedEventList"></ul>
       </div>
     </section>
 
+    <!-- 取引・利用入力フォーム -->
     <section class="card">
-      <div class="card-header">
-        <h2>翌々月 引き落とし予定（来月給与分）</h2>
+      <h2>入出金・クレカ利用を記録する</h2>
+
+      <div class="tx-type-tabs" id="txTypeTabs">
+        <button type="button" class="tx-tab active" data-type="card">クレカ利用</button>
+        <button type="button" class="tx-tab" data-type="withdraw">即時出金・振替</button>
+        <button type="button" class="tx-tab" data-type="income">臨時収入・利子</button>
       </div>
-      <div class="sub-amount" id="futurePayTotal">¥0</div>
-      <p class="helper-text" id="futurePayPeriodText">対象利用期間: --/-- 〜 --/--</p>
-      <ul class="breakdown-list compact" id="futurePayBreakdown"></ul>
+
+      <form id="transactionForm">
+        <input type="hidden" id="txType" value="card">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="txDate">日付</label>
+            <input type="date" id="txDate" required>
+            <small class="cycle-preview" id="cyclePreview"></small>
+          </div>
+          <div class="form-group">
+            <label for="txAccount">対象の口座・項目</label>
+            <select id="txAccount" required></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="txAmount">金額（円）</label>
+            <input type="number" id="txAmount" placeholder="例: 1500" min="1" required>
+          </div>
+          <div class="form-group">
+            <label for="txMemo">内容・メモ</label>
+            <input type="text" id="txMemo" placeholder="例: Amazon、JR切符、ATM引出など" required>
+          </div>
+        </div>
+
+        <button type="submit" id="txSubmitBtn" class="btn btn-primary btn-block">記録する</button>
+      </form>
     </section>
 
+    <!-- 利用履歴 -->
     <section class="card">
-      <div class="card-header">
-        <h2>入出金・利用履歴一覧</h2>
+      <div class="card-header-flex">
+        <h2>取引・利用履歴</h2>
         <select id="filterHistory" class="filter-select">
           <option value="all">すべて表示</option>
-          <option value="unpaid">未引落クレカのみ</option>
-          <option value="cashflow">即時出金・入金のみ</option>
+          <option value="unpaid">未引き落としクレカのみ</option>
+          <option value="cashflow">即時出金・収入のみ</option>
         </select>
       </div>
       <ul class="history-list" id="historyList"></ul>
     </section>
-
-    <section class="card cycle-guide-card">
-      <h2>口座別ルール・運用メモ</h2>
-      <div class="timeline-box">
-        <div class="timeline-row">
-          <span class="tl-badge">滋賀銀行</span>
-          <span class="tl-text">給与振込口座。自由費・マクドを残し、他口座分をATMで引き出して各行へ振り分け。</span>
-        </div>
-        <div class="timeline-row">
-          <span class="tl-badge accent">現金（借金）</span>
-          <span class="tl-text">父親への借金返済は<strong>現金手渡し</strong>で実施（目標 ¥162,033）。新規借入時は「即時出金」でマイナス計上。</span>
-        </div>
-        <div class="timeline-row">
-          <span class="tl-badge">関西みらい</span>
-          <span class="tl-text">NISA積立（オルカン）は<strong>父親に毎月1万円を渡して代理運用</strong>（目標 ¥1,000,000）。</span>
-        </div>
-        <div class="timeline-row">
-          <span class="tl-badge">ゆうちょ銀行</span>
-          <span class="tl-text">普通貯金（目標 ¥200,000）。サブスク引落（-¥770など）や利子付与も即時記録で残高一致。</span>
-        </div>
-      </div>
-    </section>
   </main>
 
+  <!-- チュートリアルモーダル -->
   <div class="modal-backdrop hidden" id="tutorialModal">
-    <div class="modal-content">
+    <div class="modal-box">
       <div class="modal-header">
         <span class="step-indicator" id="stepIndicator">STEP 1 / 4</span>
-        <button type="button" class="modal-close" id="closeTutorialBtn">閉じる</button>
+        <button type="button" id="closeTutorialBtn" class="close-btn">×</button>
       </div>
 
       <div class="modal-body">
         <div class="tutorial-step" data-step="1">
-          <h3>全6口座＆クレカ一括管理アプリ</h3>
-          <p>これまでの蓄積残高（ソニー銀行 ¥46,000、父親借金返済 ¥57,571、NISA ¥20,000、ゆうちょ ¥10,851など）を引き継いだ状態で管理できます。</p>
-          <div class="guide-box">
-            <strong>給料日後のATM振り分けTODO付き：</strong><br>
-            滋賀銀行に給与が振り込まれた後、いくら引き出してどの銀行ATMへ入金すればよいかをチェックリストで管理できます。
+          <h3>このアプリでできること</h3>
+          <p><strong>15日締め・翌月10日払い</strong>のクレジットカード利用と、<strong>全6口座・項目</strong>の残高をひとつの画面で連動管理できます。</p>
+          <div class="tutorial-box">
+            <ul>
+              <li><strong>給料日（15日）</strong>：土祝日の場合は<strong>前倒し</strong>で自動表示</li>
+              <li><strong>引落日（10日）</strong>：土日祝の場合は<strong>後ろ倒し</strong>で自動表示</li>
+              <li><strong>実質使える額</strong>：口座残高 − 未引落クレカ分を即時算出</li>
+            </ul>
           </div>
         </div>
 
         <div class="tutorial-step hidden" data-step="2">
-          <h3>ステップ1：毎月10日頃（給与明細が出たら）</h3>
-          <p>給与明細が出たら<strong>「給与一括分配」</strong>を開いて各口座への分配額を入力し保存します。</p>
-          <div class="guide-box">
-            保存すると各口座の残高に加算されるのと同時に、一番上の<strong>「ATM移動TODOリスト」の引き出し額・入金額も自動更新</strong>されます。
+          <h3>全6口座・項目の管理と目標進捗</h3>
+          <p>日常の滋賀銀行だけでなく、貯蓄・返済・運用口座もまとめて残高管理できます。</p>
+          <div class="tutorial-box">
+            <ul>
+              <li><strong>滋賀銀行（自由費 / マクド）</strong>：日常決済・ATM引出・PayPay振替</li>
+              <li><strong>ソニー銀行（海外旅行積立貯金）</strong>：目標20万円までの進捗バー表示</li>
+              <li><strong>現金（父親借金返済）</strong>：手渡し返済と新規借入のマイナス計上</li>
+              <li><strong>関西みらい（NISA）・ゆうちょ（普通貯金）</strong>：積立・サブスク管理</li>
+            </ul>
           </div>
         </div>
 
         <div class="tutorial-step hidden" data-step="3">
-          <h3>ステップ2：給料日の翌日・翌々日（ATM巡回）</h3>
-          <p>滋賀銀行のATMで他口座・手渡し分の現金合計を引き出し、ソニー銀行・ゆうちょ銀行・関西みらい銀行への入金や父親への手渡しを終えたら、TODOリストにチェックを入れていきます。</p>
+          <h3>3種類の記録モードの使い分け</h3>
+          <p>入力フォーム上部のタブを切り替えて記録します。</p>
+          <div class="tutorial-box">
+            <ul>
+              <li><strong>クレカ利用</strong>：15日締め判定で次回または翌々月10日払いに自動振り分け</li>
+              <li><strong>即時出金・振替</strong>：ATM引出・PayPayチャージ・サブスク引落(-770円)・新規借入を即座に残高から減算</li>
+              <li><strong>臨時収入・利子</strong>：お祝い金や利子などを即座に残高へ加算</li>
+            </ul>
+          </div>
         </div>
 
         <div class="tutorial-step hidden" data-step="4">
-          <h3>ステップ3：日々のクレカ利用・ATM出金・臨時収入</h3>
-          <ul class="guide-list">
-            <li><strong>クレカ利用</strong>：15日締め・翌月10日払いへ自動計上。</li>
-            <li><strong>即時出金・振替</strong>：自由費からのATM引出・PayPayチャージ・サブスク引落など。</li>
-            <li><strong>臨時収入・利子</strong>：誕生日・お年玉・利子付与などの加算。</li>
-          </ul>
+          <h3>毎月の給料日・引き落としルーティン</h3>
+          <p>この3ステップだけで毎月の家計管理が完結します。</p>
+          <div class="tutorial-box">
+            <ol>
+              <li><strong>10日頃（明細確認）</strong>：「給与一括分配」ボタンから今月の予算を全口座へ一括加算</li>
+              <li><strong>10日（引落日）</strong>：引き落とし後、「この月の引き落とし完了を記録」を押して口座残高を確定</li>
+              <li><strong>15日翌日以降</strong>：一番上の「ATM移動TODO」を見ながら差額を引き出して入金・手渡し</li>
+            </ol>
+          </div>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline btn-sm" id="prevStepBtn">戻る</button>
-        <button type="button" class="btn btn-primary btn-sm" id="nextStepBtn">次へ</button>
+        <button type="button" id="prevStepBtn" class="btn btn-outline">前へ</button>
+        <button type="button" id="nextStepBtn" class="btn btn-primary">次へ</button>
       </div>
     </div>
   </div>
