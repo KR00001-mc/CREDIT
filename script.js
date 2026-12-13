@@ -107,6 +107,44 @@ function syncToSpreadsheet(payload) {
   });
 }
 
+function pushFullStateToCloud() {
+  syncToSpreadsheet({
+    action: 'sync_state',
+    updatedAt: new Date().toISOString(),
+    accountBalances,
+    transactions,
+    todoState
+  });
+}
+
+async function pullFullStateFromCloud() {
+  if (!GAS_WEB_APP_URL) return;
+  try {
+    const res = await fetch(`${GAS_WEB_APP_URL}?t=${Date.now()}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.status === 'ok') {
+      if (data.accountBalances) {
+        accountBalances = data.accountBalances;
+        localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accountBalances));
+      }
+      if (Array.isArray(data.transactions)) {
+        transactions = data.transactions;
+        localStorage.setItem(STORAGE_KEY_TXS, JSON.stringify(transactions));
+      }
+      if (data.todoState && data.todoState.monthKey === getCurrentMonthKey()) {
+        todoState = data.todoState;
+        localStorage.setItem(STORAGE_KEY_TODO_STATE, JSON.stringify(todoState));
+      }
+      renderAll();
+    } else if (data && data.status === 'empty') {
+      pushFullStateToCloud();
+    }
+  } catch (err) {
+    console.error('Cloud load error:', err);
+  }
+}
+
 function formatYearMonthForSheet(dateStr) {
   const [y, m] = dateStr.split('-').map(Number);
   return `${y}/${m}`;
@@ -558,6 +596,7 @@ function renderTodoList() {
       if (e.target.classList.contains('todo-checkbox')) return;
       todoState.checked[item.id] = !todoState.checked[item.id];
       saveTodoState();
+      pushFullStateToCloud();
       renderTodoList();
     });
 
@@ -565,6 +604,7 @@ function renderTodoList() {
     checkbox.addEventListener('change', () => {
       todoState.checked[item.id] = checkbox.checked;
       saveTodoState();
+      pushFullStateToCloud();
       renderTodoList();
     });
 
@@ -1091,6 +1131,7 @@ function initApp() {
     if (confirm('今月のATM移動TODOのチェック状態をすべて未完了に戻しますか？')) {
       todoState.checked = {};
       saveTodoState();
+      pushFullStateToCloud();
       renderTodoList();
     }
   });
@@ -1158,6 +1199,7 @@ function initApp() {
           saving: map.saving
         }
       });
+      pushFullStateToCloud();
       document.getElementById('salaryAllocForm').classList.add('hidden');
       renderAll();
       alert(`合計 ${formatYen(totalAdded)} を各口座の残高に加算し、スプレッドシートへの同期とATM移動TODOの更新を行いました。`);
@@ -1173,6 +1215,7 @@ function initApp() {
       if (input !== null && input.trim() !== '' && !isNaN(Number(input))) {
         accountBalances[accId] = Number(input);
         saveAccounts();
+        pushFullStateToCloud();
         renderAll();
       }
     }
@@ -1218,6 +1261,7 @@ function initApp() {
     });
 
     saveTransactions();
+    pushFullStateToCloud();
     selectedDateStr = date;
     const dObj = parseDateISO(date);
     calYear = dObj.getFullYear();
@@ -1247,6 +1291,7 @@ function initApp() {
 
       transactions = transactions.filter(item => item.id !== id);
       saveTransactions();
+      pushFullStateToCloud();
       renderAll();
     }
   });
@@ -1267,6 +1312,7 @@ function initApp() {
       });
       saveAccounts();
       saveTransactions();
+      pushFullStateToCloud();
       renderAll();
     }
   });
@@ -1320,6 +1366,7 @@ function initApp() {
   });
 
   renderAll();
+  pullFullStateFromCloud();
 
   if (!localStorage.getItem(STORAGE_KEY_TUTORIAL_SEEN)) {
     openTutorial();
