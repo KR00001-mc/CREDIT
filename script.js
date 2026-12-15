@@ -432,25 +432,10 @@ function getTargetPayCycleForSalary(year, month) {
   return `${payYear}-${String(payMonth).padStart(2, '0')}`;
 }
 
-function renderTodoList() {
-  const today = new Date();
-  const y = today.getFullYear();
-  const m = today.getMonth() + 1;
-  const salaryInfo = getActualSalaryDate(y, m);
-
-  const nextDay1 = new Date(salaryInfo.actual);
-  nextDay1.setDate(nextDay1.getDate() + 1);
-  const nextDay2 = new Date(salaryInfo.actual);
-  nextDay2.setDate(nextDay2.getDate() + 2);
-
+function buildTodoItems(y, m) {
   const targetPayCycleKey = getTargetPayCycleForSalary(y, m);
   const cycleSummary = calculateCycleSummary(targetPayCycleKey);
   const cardByAcc = cycleSummary.byAccount;
-
-  document.getElementById('todoMonthBadge').textContent = `${m}月給与分 ATM移動TODO（自動相殺対応）`;
-  document.getElementById('todoGuideText').textContent =
-    `給料日 ${formatMonthDayWithWeek(salaryInfo.actual)} の翌日 ${formatMonthDayWithWeek(nextDay1)}・翌々日 ${formatMonthDayWithWeek(nextDay2)} 頃に実施`;
-
   const alloc = todoState.allocations || DEFAULT_ALLOCATIONS;
 
   const netTravel = (alloc.travel || 0) - (cardByAcc.travel || 0);
@@ -570,6 +555,105 @@ function renderTodoList() {
     });
   }
 
+  return { items, withdrawTotal };
+}
+
+function applyDailyLayoutPriority() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const y = today.getFullYear();
+  const m = today.getMonth() + 1;
+  const d = today.getDate();
+
+  const cardPayInfo = getActualCardPayDate(y, m);
+  const salaryInfo = getActualSalaryDate(y, m);
+
+  const { items } = buildTodoItems(y, m);
+  const isTodoAllDone = items.length > 0 && items.every(item => Boolean(todoState.checked[item.id]));
+
+  let modeLabel = '';
+  let orderMap = {};
+
+  if (today.getTime() <= cardPayInfo.actual.getTime()) {
+    modeLabel = '優先: 引落・給与明細確認';
+    orderMap = {
+      'sec-banner': 1,
+      'sec-next-pay': 2,
+      'sec-accounts': 3,
+      'sec-input': 4,
+      'sec-todo': 5,
+      'sec-future-pay': 6,
+      'sec-calendar': 7,
+      'sec-history': 8
+    };
+  } else if (today.getTime() < salaryInfo.actual.getTime()) {
+    modeLabel = '優先: 15日締め前チェック';
+    orderMap = {
+      'sec-banner': 1,
+      'sec-input': 2,
+      'sec-next-pay': 3,
+      'sec-accounts': 4,
+      'sec-todo': 5,
+      'sec-future-pay': 6,
+      'sec-calendar': 7,
+      'sec-history': 8
+    };
+  } else if (d <= 19 && !isTodoAllDone) {
+    modeLabel = '優先: 給料日ATM移動TODO';
+    orderMap = {
+      'sec-banner': 1,
+      'sec-todo': 2,
+      'sec-accounts': 3,
+      'sec-input': 4,
+      'sec-next-pay': 5,
+      'sec-future-pay': 6,
+      'sec-calendar': 7,
+      'sec-history': 8
+    };
+  } else {
+    modeLabel = '優先: 日常利用・残高確認';
+    orderMap = {
+      'sec-banner': 1,
+      'sec-input': 2,
+      'sec-accounts': 3,
+      'sec-next-pay': 4,
+      'sec-future-pay': 5,
+      'sec-calendar': 6,
+      'sec-history': 7,
+      'sec-todo': 8
+    };
+  }
+
+  Object.keys(orderMap).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.style.order = orderMap[id];
+    }
+  });
+
+  const tagEl = document.getElementById('priorityModeTag');
+  if (tagEl) {
+    tagEl.textContent = modeLabel;
+  }
+}
+
+function renderTodoList() {
+  const today = new Date();
+  const y = today.getFullYear();
+  const m = today.getMonth() + 1;
+  const salaryInfo = getActualSalaryDate(y, m);
+
+  const nextDay1 = new Date(salaryInfo.actual);
+  nextDay1.setDate(nextDay1.getDate() + 1);
+  const nextDay2 = new Date(salaryInfo.actual);
+  nextDay2.setDate(nextDay2.getDate() + 2);
+
+  document.getElementById('todoMonthBadge').textContent = `${m}月給与分 ATM移動TODO（自動相殺対応）`;
+  document.getElementById('todoGuideText').textContent =
+    `給料日 ${formatMonthDayWithWeek(salaryInfo.actual)} の翌日 ${formatMonthDayWithWeek(nextDay1)}・翌々日 ${formatMonthDayWithWeek(nextDay2)} 頃に実施`;
+
+  const { items, withdrawTotal } = buildTodoItems(y, m);
+
   const listEl = document.getElementById('paydayTodoList');
   listEl.innerHTML = '';
 
@@ -630,6 +714,7 @@ function renderTodoList() {
       saveTodoState();
       pushFullStateToCloud();
       renderTodoList();
+      applyDailyLayoutPriority();
     });
 
     const checkbox = li.querySelector('.todo-checkbox');
@@ -639,6 +724,7 @@ function renderTodoList() {
       saveTodoState();
       pushFullStateToCloud();
       renderTodoList();
+      applyDailyLayoutPriority();
     });
 
     listEl.appendChild(li);
@@ -757,7 +843,7 @@ function renderActionBanner() {
   } else if (today.getTime() < salaryInfo.actual.getTime()) {
     titleEl.textContent = `【給料日直前】${formatMonthDayWithWeek(salaryInfo.actual)}に給与振込`;
     descEl.textContent = `給料日翌日以降に滋賀銀行ATMから引き出し、各行ATMへ入金します。${salaryInfo.isShifted ? '（※給料日は前倒しですが、クレカ締め日は15日です）' : ''}`;
-  } else if (d <= 18) {
+  } else if (d <= 19) {
     titleEl.textContent = `【ATM振り分け期間】給料日後の資金移動TODOをチェック`;
     descEl.textContent = 'クレカ利用分を自動相殺した差額だけを引き出し、ソニー・ゆうちょ・関西みらい銀行への入金と父親への手渡しを進めましょう。';
   } else {
@@ -1173,6 +1259,7 @@ function initApp() {
       saveTodoState();
       pushFullStateToCloud();
       renderTodoList();
+      applyDailyLayoutPriority();
     }
   });
 
@@ -1422,6 +1509,7 @@ function renderAll() {
   renderCalendar();
   renderSelectedDayPanel();
   renderHistory();
+  applyDailyLayoutPriority();
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
