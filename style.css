@@ -264,6 +264,27 @@ body {
   margin-top: 2px;
 }
 
+.todo-all-done-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.todo-all-done-msg {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #065f46;
+}
+
+.todo-collapse-wrap {
+  margin-top: 2px;
+}
+
 .highlight-card {
   border-top: 4px solid #2563eb;
   background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);

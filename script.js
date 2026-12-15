@@ -192,7 +192,8 @@ function loadTodoState() {
   return {
     monthKey: currentMonth,
     allocations: { ...DEFAULT_ALLOCATIONS },
-    checked: {}
+    checked: {},
+    forceExpand: false
   };
 }
 
@@ -573,10 +574,40 @@ function renderTodoList() {
   listEl.innerHTML = '';
 
   let completedCount = 0;
+  items.forEach(item => {
+    if (todoState.checked[item.id]) completedCount += 1;
+  });
+
+  const totalCount = items.length;
+  const isAllDone = totalCount > 0 && completedCount === totalCount;
+  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  document.getElementById('todoProgressBar').style.width = `${percent}%`;
+  document.getElementById('todoProgressLabel').textContent = `完了: ${completedCount} / ${totalCount} 項目`;
+  document.getElementById('todoTotalWithdrawLabel').textContent = `ATM引出合計: ${formatYen(withdrawTotal)}`;
+
+  if (isAllDone && !todoState.forceExpand) {
+    const doneBox = document.createElement('li');
+    doneBox.className = 'todo-all-done-box';
+    doneBox.innerHTML = `
+      <div class="todo-all-done-msg">今月のATM資金移動・手渡しはすべて完了しました</div>
+      <button type="button" class="btn-outline-sm" id="expandTodoBtn">項目を再表示</button>
+    `;
+    listEl.appendChild(doneBox);
+
+    document.getElementById('expandTodoBtn').addEventListener('click', () => {
+      todoState.forceExpand = true;
+      renderTodoList();
+    });
+    return;
+  }
+
+  if (!isAllDone) {
+    todoState.forceExpand = false;
+  }
 
   items.forEach(item => {
     const isChecked = Boolean(todoState.checked[item.id]);
-    if (isChecked) completedCount += 1;
 
     const li = document.createElement('li');
     li.className = `todo-item ${isChecked ? 'completed' : ''}`;
@@ -595,6 +626,7 @@ function renderTodoList() {
     li.addEventListener('click', e => {
       if (e.target.classList.contains('todo-checkbox')) return;
       todoState.checked[item.id] = !todoState.checked[item.id];
+      todoState.forceExpand = false;
       saveTodoState();
       pushFullStateToCloud();
       renderTodoList();
@@ -603,6 +635,7 @@ function renderTodoList() {
     const checkbox = li.querySelector('.todo-checkbox');
     checkbox.addEventListener('change', () => {
       todoState.checked[item.id] = checkbox.checked;
+      todoState.forceExpand = false;
       saveTodoState();
       pushFullStateToCloud();
       renderTodoList();
@@ -611,11 +644,17 @@ function renderTodoList() {
     listEl.appendChild(li);
   });
 
-  const totalCount = items.length;
-  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-  document.getElementById('todoProgressBar').style.width = `${percent}%`;
-  document.getElementById('todoProgressLabel').textContent = `完了: ${completedCount} / ${totalCount} 項目`;
-  document.getElementById('todoTotalWithdrawLabel').textContent = `ATM引出合計: ${formatYen(withdrawTotal)}`;
+  if (isAllDone && todoState.forceExpand) {
+    const collapseLi = document.createElement('li');
+    collapseLi.className = 'todo-collapse-wrap';
+    collapseLi.innerHTML = `<button type="button" class="btn-outline-sm btn-block" id="collapseTodoBtn">リストを折りたたむ</button>`;
+    listEl.appendChild(collapseLi);
+
+    document.getElementById('collapseTodoBtn').addEventListener('click', () => {
+      todoState.forceExpand = false;
+      renderTodoList();
+    });
+  }
 }
 
 function getEventsForDate(dateStr) {
@@ -1130,6 +1169,7 @@ function initApp() {
   document.getElementById('resetTodoBtn').addEventListener('click', () => {
     if (confirm('今月のATM移動TODOのチェック状態をすべて未完了に戻しますか？')) {
       todoState.checked = {};
+      todoState.forceExpand = false;
       saveTodoState();
       pushFullStateToCloud();
       renderTodoList();
@@ -1184,6 +1224,7 @@ function initApp() {
     todoState.monthKey = getCurrentMonthKey();
     todoState.allocations = { ...map };
     todoState.checked = {};
+    todoState.forceExpand = false;
     saveTodoState();
 
     if (totalAdded > 0) {
