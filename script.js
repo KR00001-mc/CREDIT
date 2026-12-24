@@ -598,49 +598,53 @@ function applyDailyLayoutPriority() {
     modeLabel = '優先: 引落・給与明細確認';
     orderMap = {
       'sec-banner': 1,
-      'sec-next-pay': 2,
-      'sec-accounts': 3,
-      'sec-input': 4,
-      'sec-todo': 5,
-      'sec-future-pay': 6,
-      'sec-calendar': 7,
-      'sec-history': 8
+      'sec-advance': 2,
+      'sec-next-pay': 3,
+      'sec-accounts': 4,
+      'sec-input': 5,
+      'sec-todo': 6,
+      'sec-future-pay': 7,
+      'sec-calendar': 8,
+      'sec-history': 9
     };
   } else if (today.getTime() < salaryInfo.actual.getTime()) {
     modeLabel = '優先: 15日締め前チェック';
     orderMap = {
       'sec-banner': 1,
-      'sec-input': 2,
-      'sec-next-pay': 3,
-      'sec-accounts': 4,
-      'sec-todo': 5,
-      'sec-future-pay': 6,
-      'sec-calendar': 7,
-      'sec-history': 8
+      'sec-advance': 2,
+      'sec-input': 3,
+      'sec-next-pay': 4,
+      'sec-accounts': 5,
+      'sec-todo': 6,
+      'sec-future-pay': 7,
+      'sec-calendar': 8,
+      'sec-history': 9
     };
   } else if (d <= 19 && !isTodoAllDone) {
     modeLabel = '優先: 給料日ATM移動TODO';
     orderMap = {
       'sec-banner': 1,
       'sec-todo': 2,
-      'sec-accounts': 3,
-      'sec-input': 4,
-      'sec-next-pay': 5,
-      'sec-future-pay': 6,
-      'sec-calendar': 7,
-      'sec-history': 8
+      'sec-advance': 3,
+      'sec-accounts': 4,
+      'sec-input': 5,
+      'sec-next-pay': 6,
+      'sec-future-pay': 7,
+      'sec-calendar': 8,
+      'sec-history': 9
     };
   } else {
     modeLabel = '優先: 日常利用・残高確認';
     orderMap = {
       'sec-banner': 1,
-      'sec-input': 2,
-      'sec-accounts': 3,
-      'sec-next-pay': 4,
-      'sec-future-pay': 5,
-      'sec-calendar': 6,
-      'sec-history': 7,
-      'sec-todo': 8
+      'sec-advance': 2,
+      'sec-input': 3,
+      'sec-accounts': 4,
+      'sec-next-pay': 5,
+      'sec-future-pay': 6,
+      'sec-calendar': 7,
+      'sec-history': 8,
+      'sec-todo': 9
     };
   }
 
@@ -655,6 +659,107 @@ function applyDailyLayoutPriority() {
   if (tagEl) {
     tagEl.textContent = modeLabel;
   }
+}
+
+function renderAdvancePendingList() {
+  const secEl = document.getElementById('sec-advance');
+  const listEl = document.getElementById('advancePendingList');
+  const totalLabelEl = document.getElementById('advancePendingTotalLabel');
+
+  const pendingList = transactions
+    .filter(t => t.type === 'card' && t.isAdvance && !t.advanceReceived && (t.advanceAmount || 0) > 0)
+    .sort((a, b) => (a.advanceDueDate || '').localeCompare(b.advanceDueDate || '') || b.id - a.id);
+
+  if (pendingList.length === 0) {
+    secEl.classList.add('hidden');
+    return;
+  }
+
+  secEl.classList.remove('hidden');
+  listEl.innerHTML = '';
+
+  const totalPending = pendingList.reduce((sum, item) => sum + (item.advanceAmount || 0), 0);
+  totalLabelEl.textContent = `未回収計: ${formatYen(totalPending)}`;
+
+  const todayStr = formatDateISO(new Date());
+
+  pendingList.forEach(item => {
+    const eligible = isAdvanceOffsetEligible(item);
+    const closeDateStr = getCycleCloseDateStr(item.cycleKey);
+    const isOverdue = item.advanceDueDate && item.advanceDueDate < todayStr;
+    const statusText = eligible
+      ? `締日(${closeDateStr})内入金予定 → 実質残高に反映済`
+      : `締日(${closeDateStr})後入金予定 → 入金完了後に残高反映`;
+
+    const li = document.createElement('li');
+    li.className = `advance-pending-item ${isOverdue ? 'overdue' : ''}`;
+    li.innerHTML = `
+      <div class="adv-item-top">
+        <span class="adv-item-title">${escapeHtml(item.memo)}</span>
+        <span class="adv-item-amount">${formatYen(item.advanceAmount)}</span>
+      </div>
+      <div class="adv-item-meta">
+        入金予定日: <strong>${item.advanceDueDate || '未設定'}</strong>${isOverdue ? '（予定日経過）' : ''} / ${formatAccountLabel(item.account)}
+      </div>
+      <div class="adv-item-status ${eligible ? 'eligible' : 'waiting'}">${statusText}</div>
+      <div class="adv-item-actions">
+        <button type="button" class="btn-outline-sm edit-adv-btn" data-id="${item.id}">金額・予定日変更</button>
+        <button type="button" class="advance-done-btn" data-id="${item.id}">入金完了にする</button>
+      </div>
+    `;
+    listEl.appendChild(li);
+  });
+}
+
+function openAdvanceEditModal(txId) {
+  const target = transactions.find(t => t.id === txId);
+  if (!target) return;
+
+  document.getElementById('editAdvTxId').value = target.id;
+  document.getElementById('editAdvTitleText').textContent = `${target.memo}（総支払額: ${formatYen(target.amount)}）`;
+  document.getElementById('editAdvAmount').value = target.advanceAmount || 0;
+  document.getElementById('editAdvDueDate').value = target.advanceDueDate || formatDateISO(new Date());
+
+  updateEditAdvancePreview();
+  document.getElementById('advanceEditModal').classList.remove('hidden');
+}
+
+function closeAdvanceEditModal() {
+  document.getElementById('advanceEditModal').classList.add('hidden');
+}
+
+function updateEditAdvancePreview() {
+  const txId = Number(document.getElementById('editAdvTxId').value);
+  const target = transactions.find(t => t.id === txId);
+  const previewEl = document.getElementById('editAdvPreview');
+  if (!target || !target.cycleKey) {
+    previewEl.textContent = '';
+    return;
+  }
+  const newAmount = Number(document.getElementById('editAdvAmount').value) || 0;
+  const newDueDate = document.getElementById('editAdvDueDate').value;
+  const closeDateStr = getCycleCloseDateStr(target.cycleKey);
+
+  if (!newDueDate) {
+    previewEl.textContent = '';
+    return;
+  }
+  if (newDueDate <= closeDateStr) {
+    previewEl.textContent = `締め日（${closeDateStr}）以内のため、実質使える額に +${formatYen(newAmount)} 反映されます`;
+  } else {
+    previewEl.textContent = `締め日（${closeDateStr}）を過ぎるため、回収完了まで実質使える額からは除外されます`;
+  }
+}
+
+function completeAdvanceTransaction(txId) {
+  const target = transactions.find(item => item.id === txId);
+  if (!target || target.advanceReceived) return;
+  target.advanceReceived = true;
+  accountBalances[target.account] = (accountBalances[target.account] || 0) + (target.advanceAmount || 0);
+  saveAccounts();
+  saveTransactions();
+  pushFullStateToCloud();
+  renderAll();
 }
 
 function renderTodoList() {
@@ -1150,15 +1255,15 @@ function renderHistory() {
 
     let advHtml = '';
     let advBtnHtml = '';
-    if (item.type === 'card' && item.isAdvance && item.advanceAmount > 0) {
+    if (item.type === 'card' && item.isAdvance && (item.advanceAmount || 0) > 0) {
       if (item.advanceReceived) {
-        advHtml = `<span class="advance-badge offset">立替回収済 ${formatYen(item.advanceAmount)}</span>`;
+        advHtml = `<span class="advance-badge offset">立替回収完了済 ${formatYen(item.advanceAmount)}</span>`;
       } else if (isAdvanceOffsetEligible(item)) {
-        advHtml = `<span class="advance-badge offset">立替 ${formatYen(item.advanceAmount)} / 締日内入金予定</span>`;
-        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">回収済</button>`;
+        advHtml = `<span class="advance-badge">入金待ち ${formatYen(item.advanceAmount)}（${item.advanceDueDate}予定 / 締日内）</span>`;
+        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">入金完了にする</button>`;
       } else {
-        advHtml = `<span class="advance-badge">立替 ${formatYen(item.advanceAmount)} / 締日後回収</span>`;
-        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">回収済</button>`;
+        advHtml = `<span class="advance-badge">入金待ち ${formatYen(item.advanceAmount)}（${item.advanceDueDate}予定 / 締日後）</span>`;
+        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">入金完了にする</button>`;
       }
     }
 
@@ -1227,7 +1332,7 @@ function updateAdvancePreview() {
   if (dueDate <= closeDateStr) {
     previewEl.textContent = `締め日（${closeDateStr}）までの入金予定のため、実質使える額に +${formatYen(advAmount)} 反映されます`;
   } else {
-    previewEl.textContent = `締め日（${closeDateStr}）以降の入金予定のため、回収完了ボタンを押すまで実質使える額には反映されません`;
+    previewEl.textContent = `締め日（${closeDateStr}）以降の入金予定のため、入金完了ボタンを押すまで実質使える額には反映されません`;
   }
 }
 
@@ -1327,6 +1432,42 @@ function initApp() {
 
   document.getElementById('txAdvanceAmount').addEventListener('input', updateAdvancePreview);
   document.getElementById('txAdvanceDueDate').addEventListener('change', updateAdvancePreview);
+
+  document.getElementById('advancePendingList').addEventListener('click', e => {
+    if (e.target.classList.contains('edit-adv-btn')) {
+      const id = Number(e.target.dataset.id);
+      openAdvanceEditModal(id);
+    } else if (e.target.classList.contains('advance-done-btn')) {
+      const id = Number(e.target.dataset.id);
+      completeAdvanceTransaction(id);
+    }
+  });
+
+  document.getElementById('editAdvAmount').addEventListener('input', updateEditAdvancePreview);
+  document.getElementById('editAdvDueDate').addEventListener('change', updateEditAdvancePreview);
+  document.getElementById('closeAdvanceEditBtn').addEventListener('click', closeAdvanceEditModal);
+  document.getElementById('cancelAdvanceEditBtn').addEventListener('click', closeAdvanceEditModal);
+
+  document.getElementById('advanceEditForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const txId = Number(document.getElementById('editAdvTxId').value);
+    const target = transactions.find(t => t.id === txId);
+    if (!target) return;
+
+    const newAmount = Number(document.getElementById('editAdvAmount').value) || 0;
+    const newDueDate = document.getElementById('editAdvDueDate').value;
+
+    target.advanceAmount = newAmount;
+    target.advanceDueDate = newDueDate;
+    if (newAmount <= 0) {
+      target.isAdvance = false;
+    }
+
+    saveTransactions();
+    pushFullStateToCloud();
+    closeAdvanceEditModal();
+    renderAll();
+  });
 
   document.getElementById('resetTodoBtn').addEventListener('click', () => {
     if (confirm('今月のATM移動TODOのチェック状態をすべて未完了に戻しますか？')) {
@@ -1493,14 +1634,7 @@ function initApp() {
   document.getElementById('historyList').addEventListener('click', e => {
     if (e.target.classList.contains('advance-done-btn')) {
       const id = Number(e.target.dataset.id);
-      const target = transactions.find(item => item.id === id);
-      if (!target || target.advanceReceived) return;
-      target.advanceReceived = true;
-      accountBalances[target.account] = (accountBalances[target.account] || 0) + (target.advanceAmount || 0);
-      saveAccounts();
-      saveTransactions();
-      pushFullStateToCloud();
-      renderAll();
+      completeAdvanceTransaction(id);
       return;
     }
 
@@ -1517,6 +1651,9 @@ function initApp() {
         saveAccounts();
       } else if (target.type === 'card' && target.paid) {
         accountBalances[target.account] = (accountBalances[target.account] || 0) + target.amount;
+        saveAccounts();
+      } else if (target.type === 'card' && target.advanceReceived) {
+        accountBalances[target.account] = (accountBalances[target.account] || 0) - (target.advanceAmount || 0);
         saveAccounts();
       }
 
@@ -1607,6 +1744,7 @@ function initApp() {
 
 function renderAll() {
   renderActionBanner();
+  renderAdvancePendingList();
   renderTodoList();
   renderDashboard();
   renderAccounts();

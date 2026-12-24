@@ -172,6 +172,86 @@ body {
   background: #475569;
 }
 
+.badge-advance {
+  background: #d97706;
+}
+
+.advance-card {
+  border-left: 5px solid #f59e0b;
+}
+
+.advance-pending-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.advance-pending-item {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.advance-pending-item.overdue {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.adv-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.adv-item-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.adv-item-amount {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #b45309;
+}
+
+.adv-item-meta {
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.adv-item-status {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  display: inline-block;
+  width: fit-content;
+}
+
+.adv-item-status.eligible {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.adv-item-status.waiting {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.adv-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 .todo-progress-wrap {
   margin: 10px 0 12px;
 }
@@ -756,6 +836,65 @@ body {
   margin-top: 2px;
 }
 
+.advance-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.advance-check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.advance-check-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.advance-fields {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.advance-done-btn {
+  background: #d1fae5;
+  color: #065f46;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.advance-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 4px;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.advance-badge.offset {
+  background: #d1fae5;
+  color: #065f46;
+}
+
 .btn {
   border: none;
   border-radius: 10px;
@@ -982,62 +1121,4 @@ body {
 
 .modal-footer .btn {
   flex: 1;
-}
-.advance-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-}
-
-.advance-check-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #1e293b;
-  cursor: pointer;
-}
-
-.advance-check-label input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: #2563eb;
-  cursor: pointer;
-}
-
-.advance-fields {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed #cbd5e1;
-}
-
-.advance-done-btn {
-  background: #d1fae5;
-  color: #065f46;
-  border: none;
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.advance-badge {
-  display: inline-block;
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
-  margin-left: 4px;
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.advance-badge.offset {
-  background: #d1fae5;
-  color: #065f46;
 }

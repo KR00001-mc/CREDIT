@@ -24,6 +24,17 @@
       <div class="schedule-pills" id="schedulePills"></div>
     </section>
 
+    <section class="card advance-card hidden" id="sec-advance">
+      <div class="card-header-flex">
+        <div>
+          <span class="badge badge-advance">立替・入金待ち（未回収）</span>
+          <p class="helper-text" style="margin-top: 6px;">相手からの入金確認後に「入金完了にする」を押すと残高へ反映されます</p>
+        </div>
+        <span class="status-text" id="advancePendingTotalLabel">未回収計: ¥0</span>
+      </div>
+      <ul id="advancePendingList" class="advance-pending-list"></ul>
+    </section>
+
     <section class="card todo-card" id="sec-todo">
       <div class="card-header-flex">
         <div>
@@ -201,6 +212,32 @@
     </section>
   </main>
 
+  <div id="advanceEditModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="step-indicator">立替払いの金額・予定日変更</span>
+        <button type="button" id="closeAdvanceEditBtn" class="close-btn" aria-label="閉じる">×</button>
+      </div>
+      <form id="advanceEditForm">
+        <input type="hidden" id="editAdvTxId">
+        <p id="editAdvTitleText" style="font-weight: 800; margin-bottom: 12px; color: #0f172a;"></p>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="editAdvAmount">回収予定額（円）</label>
+          <input type="number" id="editAdvAmount" min="0" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 8px;">
+          <label for="editAdvDueDate">入金予定日</label>
+          <input type="date" id="editAdvDueDate" required>
+        </div>
+        <p id="editAdvPreview" class="cycle-preview" style="margin-bottom: 16px;"></p>
+        <div class="modal-footer">
+          <button type="button" id="cancelAdvanceEditBtn" class="btn btn-outline">キャンセル</button>
+          <button type="submit" class="btn btn-primary">変更を保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="tutorialModal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-header">
@@ -214,8 +251,8 @@
           <p>日付やタスクの完了状況に合わせて、その日一番必要なカードが自動的に画面の上へ移動します。</p>
           <div class="tutorial-box">
             <ul>
+              <li><strong>立替・入金待ちがある時：</strong>未回収の立替リストが上部に自動表示</li>
               <li><strong>1日〜10日引落日：</strong>「次回引き落とし予定」と「全口座残高」が最上位</li>
-              <li><strong>引落翌日〜15日：</strong>締め日前の「取引・利用の記録」が最上位</li>
               <li><strong>給料日〜19日：</strong>「ATM移動TODO」が最上位（全チェック完了で自動的に通常順へ）</li>
             </ul>
           </div>
@@ -233,12 +270,12 @@
         </div>
 
         <div class="tutorial-step hidden" data-step="3">
-          <h3>全6口座・目標管理と立替払い・即時出金</h3>
-          <p>日常の支払い・給与分配・臨時収入をすべて一元管理できます。</p>
+          <h3>立替払いと金額・予定日変更</h3>
+          <p>立替払い記録は「立替・入金待ち」リストに自動表示されます。</p>
           <div class="tutorial-box">
             <ul>
-              <li><strong>立替払い：</strong>締め日（15日）までに入金予定なら「実質使える額」に自動反映され、回収後に「回収済」ボタンで残高へ加算できます。</li>
-              <li><strong>即時出金・振替：</strong>ATM引出、ゆうちょのサブスク引落、新規借入などを即座に残高から差し引きます。</li>
+              <li><strong>締め日（15日）までの入金予定：</strong>「実質使える額」や引落予約に自動反映されます。</li>
+              <li><strong>金額や予定日の変更：</strong>リストの「金額・予定日変更」ボタンからいつでも修正でき、締め日を過ぎた場合も自動で再計算されます。</li>
             </ul>
           </div>
         </div>
