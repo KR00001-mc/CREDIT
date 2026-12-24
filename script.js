@@ -429,17 +429,26 @@ function getUpcomingCycleKeys() {
 function calculateCycleSummary(cycleKey) {
   const targetTxs = transactions.filter(t => t.type === 'card' && t.cycleKey === cycleKey && !t.paid);
   const byAccount = {};
-  ACCOUNT_DEFS.forEach(a => { byAccount[a.id] = 0; });
+  const grossByAccount = {};
+  ACCOUNT_DEFS.forEach(a => {
+    byAccount[a.id] = 0;
+    grossByAccount[a.id] = 0;
+  });
   let total = 0;
+  let grossTotal = 0;
+  let advanceOffsetTotal = 0;
 
   targetTxs.forEach(item => {
     const offset = isAdvanceOffsetEligible(item) ? (item.advanceAmount || 0) : 0;
     const netAmount = Math.max(0, item.amount - offset);
     byAccount[item.account] = (byAccount[item.account] || 0) + netAmount;
+    grossByAccount[item.account] = (grossByAccount[item.account] || 0) + item.amount;
     total += netAmount;
+    grossTotal += item.amount;
+    advanceOffsetTotal += offset;
   });
 
-  return { total, byAccount, count: targetTxs.length };
+  return { total, grossTotal, advanceOffsetTotal, byAccount, grossByAccount, count: targetTxs.length };
 }
 
 function getTargetPayCycleForSalary(year, month) {
@@ -894,8 +903,8 @@ function getEventsForDate(dateStr) {
       type: 'pay',
       shortLabel: '引落日',
       title: payInfo.isShifted
-        ? `クレカ引落日（10日が休日のため後ろ倒し / 予定額 ${formatYen(summary.total)}）`
-        : `クレカ引落日（予定額 ${formatYen(summary.total)}）`
+        ? `クレカ引落日（10日が休日のため後ろ倒し / 予定額 ${formatYen(summary.grossTotal)}）`
+        : `クレカ引落日（予定額 ${formatYen(summary.grossTotal)}）`
     });
   }
 
@@ -987,8 +996,12 @@ function renderDashboard() {
 
   const nextSummary = calculateCycleSummary(nextKey);
   document.getElementById('nextPayDateLabel').textContent = `次回 ${ny}年${formatMonthDayWithWeek(nextPayInfo.actual)} 引き落とし`;
-  document.getElementById('nextPayTotal').textContent = formatYen(nextSummary.total);
-  document.getElementById('nextPayPeriodText').textContent = getCyclePeriodText(nextKey);
+  document.getElementById('nextPayTotal').textContent = formatYen(nextSummary.grossTotal);
+
+  const nextAdvNote = nextSummary.advanceOffsetTotal > 0
+    ? ` / うち立替回収予定 ${formatYen(nextSummary.advanceOffsetTotal)}（実質負担 ${formatYen(nextSummary.total)}）`
+    : '';
+  document.getElementById('nextPayPeriodText').textContent = getCyclePeriodText(nextKey) + nextAdvNote;
 
   const shiftNoteEl = document.getElementById('nextPayShiftNote');
   if (nextPayInfo.isShifted) {
@@ -1005,12 +1018,16 @@ function renderDashboard() {
     statusEl.textContent = '金額確定済み（引き落とし待ち）';
   }
 
-  renderBreakdownList('nextPayBreakdown', nextSummary.byAccount);
+  renderBreakdownList('nextPayBreakdown', nextSummary.grossByAccount);
 
   const futureSummary = calculateCycleSummary(futureKey);
-  document.getElementById('futurePayTotal').textContent = formatYen(futureSummary.total);
-  document.getElementById('futurePayPeriodText').textContent = `${formatCycleLabel(futureKey)}（${getCyclePeriodText(futureKey)}）`;
-  renderBreakdownList('futurePayBreakdown', futureSummary.byAccount);
+  document.getElementById('futurePayTotal').textContent = formatYen(futureSummary.grossTotal);
+
+  const futureAdvNote = futureSummary.advanceOffsetTotal > 0
+    ? ` / うち立替回収予定 ${formatYen(futureSummary.advanceOffsetTotal)}（実質負担 ${formatYen(futureSummary.total)}）`
+    : '';
+  document.getElementById('futurePayPeriodText').textContent = `${formatCycleLabel(futureKey)}（${getCyclePeriodText(futureKey)}）${futureAdvNote}`;
+  renderBreakdownList('futurePayBreakdown', futureSummary.grossByAccount);
 }
 
 function renderBreakdownList(elementId, byAccount) {
@@ -1050,7 +1067,7 @@ function renderAccounts() {
     let mainAmount = usable;
     let detailHtml = `
       <div>現在残高: <strong>${formatYen(rawBal)}</strong></div>
-      <div>クレカ引落予約: ${formatYen(reserved)}</div>
+      <div>自己負担の引落予約: ${formatYen(reserved)}</div>
     `;
 
     if (acc.displayMode === 'debt') {
