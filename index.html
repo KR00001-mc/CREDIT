@@ -164,6 +164,26 @@
           </div>
         </div>
 
+        <div id="advanceWrap" class="advance-box">
+          <label class="advance-check-label">
+            <input type="checkbox" id="txIsAdvance">
+            <span>立替払い（自分の分を含む場合もチェック）</span>
+          </label>
+          <div id="advanceFields" class="advance-fields hidden">
+            <div class="form-row" style="margin-bottom: 4px;">
+              <div class="form-group">
+                <label for="txAdvanceAmount">回収予定額（相手からもらう額）</label>
+                <input type="number" id="txAdvanceAmount" placeholder="例: 2500" min="1">
+              </div>
+              <div class="form-group">
+                <label for="txAdvanceDueDate">入金予定日（いつまでに口座に入るか）</label>
+                <input type="date" id="txAdvanceDueDate">
+              </div>
+            </div>
+            <span id="advancePreview" class="cycle-preview"></span>
+          </div>
+        </div>
+
         <button type="submit" id="txSubmitBtn" class="btn btn-primary btn-block">クレカ利用として記録する</button>
       </form>
     </section>
@@ -213,12 +233,12 @@
         </div>
 
         <div class="tutorial-step hidden" data-step="3">
-          <h3>全6口座・目標管理と即時出金・臨時収入</h3>
+          <h3>全6口座・目標管理と立替払い・即時出金</h3>
           <p>日常の支払い・給与分配・臨時収入をすべて一元管理できます。</p>
           <div class="tutorial-box">
             <ul>
+              <li><strong>立替払い：</strong>締め日（15日）までに入金予定なら「実質使える額」に自動反映され、回収後に「回収済」ボタンで残高へ加算できます。</li>
               <li><strong>即時出金・振替：</strong>ATM引出、ゆうちょのサブスク引落、新規借入などを即座に残高から差し引きます。</li>
-              <li><strong>臨時収入・利子：</strong>お祝い金や利子付与などを残高へ即時加算します。</li>
             </ul>
           </div>
         </div>

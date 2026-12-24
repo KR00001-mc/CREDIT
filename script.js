@@ -379,6 +379,24 @@ function getCyclePeriodText(cycleKey) {
   return `対象期間: ${startYear}/${startMonth}/16 〜 ${endYear}/${endMonth}/15`;
 }
 
+function getCycleCloseDateStr(cycleKey) {
+  const [y, m] = cycleKey.split('-').map(Number);
+  let closeYear = y;
+  let closeMonth = m - 1;
+  if (closeMonth <= 0) {
+    closeYear -= 1;
+    closeMonth += 12;
+  }
+  return `${closeYear}-${String(closeMonth).padStart(2, '0')}-15`;
+}
+
+function isAdvanceOffsetEligible(tx) {
+  if (!tx.isAdvance || !tx.advanceAmount || !tx.advanceDueDate || !tx.cycleKey) return false;
+  if (tx.advanceReceived) return true;
+  const closeDateStr = getCycleCloseDateStr(tx.cycleKey);
+  return tx.advanceDueDate <= closeDateStr;
+}
+
 function getUpcomingCycleKeys() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -415,8 +433,10 @@ function calculateCycleSummary(cycleKey) {
   let total = 0;
 
   targetTxs.forEach(item => {
-    byAccount[item.account] = (byAccount[item.account] || 0) + item.amount;
-    total += item.amount;
+    const offset = isAdvanceOffsetEligible(item) ? (item.advanceAmount || 0) : 0;
+    const netAmount = Math.max(0, item.amount - offset);
+    byAccount[item.account] = (byAccount[item.account] || 0) + netAmount;
+    total += netAmount;
   });
 
   return { total, byAccount, count: targetTxs.length };
@@ -911,7 +931,9 @@ function renderAccounts() {
   const reservedByAcc = {};
   ACCOUNT_DEFS.forEach(a => { reservedByAcc[a.id] = 0; });
   unpaidCardTxs.forEach(t => {
-    reservedByAcc[t.account] = (reservedByAcc[t.account] || 0) + t.amount;
+    const offset = isAdvanceOffsetEligible(t) ? (t.advanceAmount || 0) : 0;
+    const effectiveReserve = Math.max(0, t.amount - offset);
+    reservedByAcc[t.account] = (reservedByAcc[t.account] || 0) + effectiveReserve;
   });
 
   ACCOUNT_DEFS.forEach(acc => {
@@ -1038,6 +1060,7 @@ function renderCalendar() {
       selectedDateStr = dateStr;
       document.getElementById('txDate').value = dateStr;
       updateCyclePreview();
+      updateAdvancePreview();
       renderCalendar();
       renderSelectedDayPanel();
     });
@@ -1125,13 +1148,28 @@ function renderHistory() {
       sign = '+';
     }
 
+    let advHtml = '';
+    let advBtnHtml = '';
+    if (item.type === 'card' && item.isAdvance && item.advanceAmount > 0) {
+      if (item.advanceReceived) {
+        advHtml = `<span class="advance-badge offset">立替回収済 ${formatYen(item.advanceAmount)}</span>`;
+      } else if (isAdvanceOffsetEligible(item)) {
+        advHtml = `<span class="advance-badge offset">立替 ${formatYen(item.advanceAmount)} / 締日内入金予定</span>`;
+        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">回収済</button>`;
+      } else {
+        advHtml = `<span class="advance-badge">立替 ${formatYen(item.advanceAmount)} / 締日後回収</span>`;
+        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">回収済</button>`;
+      }
+    }
+
     li.innerHTML = `
       <div class="history-info">
-        <span class="history-title">${escapeHtml(item.memo)}</span>
+        <span class="history-title">${escapeHtml(item.memo)}${advHtml}</span>
         <span class="history-meta">${item.date} / ${formatAccountLabel(item.account)} / ${typeLabel}</span>
       </div>
       <div class="history-right">
         <span class="history-amount ${amountClass}">${sign}${formatYen(item.amount)}</span>
+        ${advBtnHtml}
         <button type="button" class="delete-btn" data-id="${item.id}">削除</button>
       </div>
     `;
@@ -1170,6 +1208,29 @@ function updateCyclePreview() {
   previewEl.textContent = `→ ${formatCycleLabel(cycleKey)} の請求に計上されます`;
 }
 
+function updateAdvancePreview() {
+  const isAdv = document.getElementById('txIsAdvance').checked;
+  const previewEl = document.getElementById('advancePreview');
+  if (!isAdv) {
+    previewEl.textContent = '';
+    return;
+  }
+  const txDate = document.getElementById('txDate').value;
+  const dueDate = document.getElementById('txAdvanceDueDate').value;
+  const advAmount = Number(document.getElementById('txAdvanceAmount').value) || 0;
+  if (!txDate || !dueDate || advAmount <= 0) {
+    previewEl.textContent = '回収予定額と入金予定日を入力してください';
+    return;
+  }
+  const cycleKey = getPaymentCycleKey(txDate);
+  const closeDateStr = getCycleCloseDateStr(cycleKey);
+  if (dueDate <= closeDateStr) {
+    previewEl.textContent = `締め日（${closeDateStr}）までの入金予定のため、実質使える額に +${formatYen(advAmount)} 反映されます`;
+  } else {
+    previewEl.textContent = `締め日（${closeDateStr}）以降の入金予定のため、回収完了ボタンを押すまで実質使える額には反映されません`;
+  }
+}
+
 function setTxType(type) {
   document.getElementById('txType').value = type;
   document.querySelectorAll('.tx-tab').forEach(btn => {
@@ -1194,7 +1255,13 @@ function setTxType(type) {
     memoInput.placeholder = '例: 誕生日祝い、お年玉、銀行利子付与など';
   }
 
+  const advWrap = document.getElementById('advanceWrap');
+  if (advWrap) {
+    advWrap.classList.toggle('hidden', type !== 'card');
+  }
+
   updateCyclePreview();
+  updateAdvancePreview();
 }
 
 function openTutorial() {
@@ -1242,6 +1309,7 @@ function initApp() {
 
   document.getElementById('txDate').addEventListener('change', e => {
     updateCyclePreview();
+    updateAdvancePreview();
     if (e.target.value) {
       selectedDateStr = e.target.value;
       const dObj = parseDateISO(selectedDateStr);
@@ -1251,6 +1319,14 @@ function initApp() {
       renderSelectedDayPanel();
     }
   });
+
+  document.getElementById('txIsAdvance').addEventListener('change', e => {
+    document.getElementById('advanceFields').classList.toggle('hidden', !e.target.checked);
+    updateAdvancePreview();
+  });
+
+  document.getElementById('txAdvanceAmount').addEventListener('input', updateAdvancePreview);
+  document.getElementById('txAdvanceDueDate').addEventListener('change', updateAdvancePreview);
 
   document.getElementById('resetTodoBtn').addEventListener('click', () => {
     if (confirm('今月のATM移動TODOのチェック状態をすべて未完了に戻しますか？')) {
@@ -1377,6 +1453,10 @@ function initApp() {
       });
     }
 
+    const isAdvance = type === 'card' && document.getElementById('txIsAdvance').checked;
+    const advanceAmount = isAdvance ? (Number(document.getElementById('txAdvanceAmount').value) || 0) : 0;
+    const advanceDueDate = isAdvance ? (document.getElementById('txAdvanceDueDate').value || '') : '';
+
     transactions.push({
       id: Date.now(),
       type,
@@ -1385,8 +1465,18 @@ function initApp() {
       amount,
       memo,
       cycleKey: type === 'card' ? getPaymentCycleKey(date) : null,
-      paid: type !== 'card'
+      paid: type !== 'card',
+      isAdvance,
+      advanceAmount,
+      advanceDueDate,
+      advanceReceived: false
     });
+
+    document.getElementById('txIsAdvance').checked = false;
+    document.getElementById('advanceFields').classList.add('hidden');
+    document.getElementById('txAdvanceAmount').value = '';
+    document.getElementById('txAdvanceDueDate').value = '';
+    document.getElementById('advancePreview').textContent = '';
 
     saveTransactions();
     pushFullStateToCloud();
@@ -1401,6 +1491,19 @@ function initApp() {
   });
 
   document.getElementById('historyList').addEventListener('click', e => {
+    if (e.target.classList.contains('advance-done-btn')) {
+      const id = Number(e.target.dataset.id);
+      const target = transactions.find(item => item.id === id);
+      if (!target || target.advanceReceived) return;
+      target.advanceReceived = true;
+      accountBalances[target.account] = (accountBalances[target.account] || 0) + (target.advanceAmount || 0);
+      saveAccounts();
+      saveTransactions();
+      pushFullStateToCloud();
+      renderAll();
+      return;
+    }
+
     if (e.target.classList.contains('delete-btn')) {
       const id = Number(e.target.dataset.id);
       const target = transactions.find(item => item.id === id);
@@ -1470,6 +1573,7 @@ function initApp() {
     selectedDateStr = formatDateISO(now);
     document.getElementById('txDate').value = selectedDateStr;
     updateCyclePreview();
+    updateAdvancePreview();
     renderCalendar();
     renderSelectedDayPanel();
   });
