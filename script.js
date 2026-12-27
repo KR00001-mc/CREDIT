@@ -2,6 +2,7 @@ const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxdqBj8ot6YtEhE
 
 const STORAGE_KEY_ACCOUNTS = 'cc_manager_accounts_v2';
 const STORAGE_KEY_TXS = 'cc_manager_txs_v2';
+const STORAGE_KEY_GIFTS = 'cc_manager_gifts_v1';
 const STORAGE_KEY_TODO_STATE = 'cc_manager_todo_state_v1';
 const STORAGE_KEY_TUTORIAL_SEEN = 'cc_manager_tutorial_seen_v2';
 
@@ -84,6 +85,7 @@ const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
 let accountBalances = loadAccounts();
 let transactions = loadTransactions();
+let gifts = loadGifts();
 let todoState = loadTodoState();
 let currentTutorialStep = 1;
 const totalTutorialSteps = 4;
@@ -113,6 +115,7 @@ function pushFullStateToCloud() {
     updatedAt: new Date().toISOString(),
     accountBalances,
     transactions,
+    gifts,
     todoState
   });
 }
@@ -131,6 +134,10 @@ async function pullFullStateFromCloud() {
       if (Array.isArray(data.transactions)) {
         transactions = data.transactions;
         localStorage.setItem(STORAGE_KEY_TXS, JSON.stringify(transactions));
+      }
+      if (Array.isArray(data.gifts)) {
+        gifts = data.gifts;
+        localStorage.setItem(STORAGE_KEY_GIFTS, JSON.stringify(gifts));
       }
       if (data.todoState && data.todoState.monthKey === getCurrentMonthKey()) {
         todoState = data.todoState;
@@ -178,6 +185,16 @@ function loadTransactions() {
 
 function saveTransactions() {
   localStorage.setItem(STORAGE_KEY_TXS, JSON.stringify(transactions));
+}
+
+function loadGifts() {
+  const saved = localStorage.getItem(STORAGE_KEY_GIFTS);
+  if (saved) return JSON.parse(saved);
+  return [];
+}
+
+function saveGifts() {
+  localStorage.setItem(STORAGE_KEY_GIFTS, JSON.stringify(gifts));
 }
 
 function loadTodoState() {
@@ -611,10 +628,11 @@ function applyDailyLayoutPriority() {
       'sec-next-pay': 3,
       'sec-accounts': 4,
       'sec-input': 5,
-      'sec-todo': 6,
-      'sec-future-pay': 7,
-      'sec-calendar': 8,
-      'sec-history': 9
+      'sec-gifts': 6,
+      'sec-todo': 7,
+      'sec-future-pay': 8,
+      'sec-calendar': 9,
+      'sec-history': 10
     };
   } else if (today.getTime() < salaryInfo.actual.getTime()) {
     modeLabel = '優先: 15日締め前チェック';
@@ -624,10 +642,11 @@ function applyDailyLayoutPriority() {
       'sec-input': 3,
       'sec-next-pay': 4,
       'sec-accounts': 5,
-      'sec-todo': 6,
-      'sec-future-pay': 7,
-      'sec-calendar': 8,
-      'sec-history': 9
+      'sec-gifts': 6,
+      'sec-todo': 7,
+      'sec-future-pay': 8,
+      'sec-calendar': 9,
+      'sec-history': 10
     };
   } else if (d <= 19 && !isTodoAllDone) {
     modeLabel = '優先: 給料日ATM移動TODO';
@@ -637,10 +656,11 @@ function applyDailyLayoutPriority() {
       'sec-advance': 3,
       'sec-accounts': 4,
       'sec-input': 5,
-      'sec-next-pay': 6,
-      'sec-future-pay': 7,
-      'sec-calendar': 8,
-      'sec-history': 9
+      'sec-gifts': 6,
+      'sec-next-pay': 7,
+      'sec-future-pay': 8,
+      'sec-calendar': 9,
+      'sec-history': 10
     };
   } else {
     modeLabel = '優先: 日常利用・残高確認';
@@ -649,11 +669,12 @@ function applyDailyLayoutPriority() {
       'sec-advance': 2,
       'sec-input': 3,
       'sec-accounts': 4,
-      'sec-next-pay': 5,
-      'sec-future-pay': 6,
-      'sec-calendar': 7,
-      'sec-history': 8,
-      'sec-todo': 9
+      'sec-gifts': 5,
+      'sec-next-pay': 6,
+      'sec-future-pay': 7,
+      'sec-calendar': 8,
+      'sec-history': 9,
+      'sec-todo': 10
     };
   }
 
@@ -718,6 +739,81 @@ function renderAdvancePendingList() {
     `;
     listEl.appendChild(li);
   });
+}
+
+function renderGifts() {
+  const cashTotal = gifts
+    .filter(g => g.type === 'cash')
+    .reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
+  const voucherTotal = gifts
+    .filter(g => g.type === 'voucher')
+    .reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
+  const accountTotal = gifts
+    .filter(g => g.type === 'account')
+    .reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
+
+  document.getElementById('giftCashTotal').textContent = formatYen(cashTotal);
+  document.getElementById('giftVoucherTotal').textContent = formatYen(voucherTotal);
+  document.getElementById('giftAccountTotal').textContent = formatYen(accountTotal);
+
+  const listEl = document.getElementById('giftList');
+  listEl.innerHTML = '';
+
+  const sorted = [...gifts].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
+
+  if (sorted.length === 0) {
+    listEl.innerHTML = '<li class="helper-text">まだ記録がありません。「＋ 記録を追加」から登録できます。</li>';
+    return;
+  }
+
+  sorted.forEach(item => {
+    let typeBadge = '';
+    let actionBtn = '';
+    if (item.type === 'cash') {
+      typeBadge = `<span class="gift-type-tag cash">手元現金</span>`;
+      actionBtn = `<button type="button" class="btn-outline-sm gift-transfer-btn" data-id="${item.id}">口座へ移す</button>`;
+    } else if (item.type === 'voucher') {
+      typeBadge = `<span class="gift-type-tag voucher">図書カード・商品券</span>`;
+    } else {
+      typeBadge = `<span class="gift-type-tag account">口座入金済: ${formatAccountLabel(item.account)}</span>`;
+    }
+
+    const memoText = item.memo ? ` / メモ: ${escapeHtml(item.memo)}` : '';
+
+    const li = document.createElement('li');
+    li.className = 'gift-item';
+    li.innerHTML = `
+      <div class="gift-item-top">
+        <div class="gift-item-title-wrap">
+          <span class="gift-item-event">${escapeHtml(item.event || 'その他')}</span>
+          <span class="gift-item-from">${escapeHtml(item.from || '')}</span>
+        </div>
+        <span class="gift-item-amount">${formatYen(item.amount)}</span>
+      </div>
+      <div class="gift-item-meta">
+        ${item.date}${typeBadge}${memoText}
+      </div>
+      <div class="gift-item-actions">
+        ${actionBtn}
+        <button type="button" class="delete-btn gift-delete-btn" data-id="${item.id}">削除</button>
+      </div>
+    `;
+    listEl.appendChild(li);
+  });
+}
+
+function openGiftTransferModal(giftId) {
+  const target = gifts.find(g => g.id === giftId);
+  if (!target || target.type !== 'cash') return;
+
+  document.getElementById('transferGiftId').value = target.id;
+  document.getElementById('giftTransferInfo').textContent =
+    `${target.date} ${target.event}（${target.from}）の ${formatYen(target.amount)} をどの口座に入金しますか？`;
+  document.getElementById('giftTransferModal').classList.remove('hidden');
+}
+
+function closeGiftTransferModal() {
+  document.getElementById('giftTransferModal').classList.add('hidden');
 }
 
 function openAdvanceEditModal(txId) {
@@ -1300,7 +1396,7 @@ function renderHistory() {
 }
 
 function escapeHtml(str) {
-  return str.replace(/[&<>"']/g, m => ({
+  return String(str).replace(/[&<>"']/g, m => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
@@ -1412,18 +1508,180 @@ function updateTutorialView() {
   nextBtn.textContent = currentTutorialStep === totalTutorialSteps ? '完了して始める' : '次へ';
 }
 
-function initApp() {
-  const accSelect = document.getElementById('txAccount');
+function populateAccountSelect(selectEl) {
+  selectEl.innerHTML = '';
   ACCOUNT_DEFS.forEach(acc => {
     const opt = document.createElement('option');
     opt.value = acc.id;
     opt.textContent = `${acc.bank}（${acc.name}）`;
-    accSelect.appendChild(opt);
+    selectEl.appendChild(opt);
   });
+}
+
+function initApp() {
+  populateAccountSelect(document.getElementById('txAccount'));
+  populateAccountSelect(document.getElementById('giftAccount'));
+  populateAccountSelect(document.getElementById('transferTargetAccount'));
 
   const todayStr = formatDateISO(new Date());
   document.getElementById('txDate').value = todayStr;
+  document.getElementById('giftDate').value = todayStr;
   setTxType('card');
+
+  // もらいもの・金券管理イベント
+  document.getElementById('toggleGiftFormBtn').addEventListener('click', () => {
+    document.getElementById('giftForm').classList.toggle('hidden');
+  });
+
+  document.getElementById('giftType').addEventListener('change', e => {
+    document.getElementById('giftAccountGroup').classList.toggle('hidden', e.target.value !== 'account');
+  });
+
+  document.getElementById('giftForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const date = document.getElementById('giftDate').value;
+    const eventName = document.getElementById('giftEvent').value;
+    const from = document.getElementById('giftFrom').value.trim();
+    const amount = Number(document.getElementById('giftAmount').value);
+    const type = document.getElementById('giftType').value;
+    const account = type === 'account' ? document.getElementById('giftAccount').value : null;
+    const memo = document.getElementById('giftMemo').value.trim();
+
+    if (!date || !from || amount <= 0) return;
+
+    let linkedTxId = null;
+    if (type === 'account' && account) {
+      linkedTxId = Date.now() + 1;
+      const txMemo = `${eventName}（${from}）${memo ? ' ' + memo : ''}`;
+      accountBalances[account] = (accountBalances[account] || 0) + amount;
+      saveAccounts();
+
+      transactions.push({
+        id: linkedTxId,
+        type: 'income',
+        date,
+        account,
+        amount,
+        memo: txMemo,
+        cycleKey: null,
+        paid: true
+      });
+      saveTransactions();
+
+      if (SHEET_TARGET_ACCOUNTS.includes(account)) {
+        syncToSpreadsheet({
+          action: 'single_tx',
+          type: 'income',
+          account,
+          amount,
+          memo: txMemo
+        });
+      }
+    }
+
+    gifts.push({
+      id: Date.now(),
+      date,
+      event: eventName,
+      from,
+      amount,
+      type,
+      account,
+      memo,
+      linkedTxId
+    });
+    saveGifts();
+    pushFullStateToCloud();
+
+    document.getElementById('giftFrom').value = '';
+    document.getElementById('giftAmount').value = '';
+    document.getElementById('giftMemo').value = '';
+    document.getElementById('giftType').value = 'cash';
+    document.getElementById('giftAccountGroup').classList.add('hidden');
+    document.getElementById('giftForm').classList.add('hidden');
+    renderAll();
+  });
+
+  document.getElementById('giftList').addEventListener('click', e => {
+    if (e.target.classList.contains('gift-transfer-btn')) {
+      const id = Number(e.target.dataset.id);
+      openGiftTransferModal(id);
+      return;
+    }
+
+    if (e.target.classList.contains('gift-delete-btn')) {
+      const id = Number(e.target.dataset.id);
+      const target = gifts.find(g => g.id === id);
+      if (!target) return;
+
+      const confirmMsg = target.type === 'account'
+        ? 'この記録を削除しますか？（口座に加算した金額も自動で差し戻されます）'
+        : 'このもらいもの記録を削除しますか？';
+      if (!confirm(confirmMsg)) return;
+
+      if (target.type === 'account' && target.account) {
+        accountBalances[target.account] = (accountBalances[target.account] || 0) - (Number(target.amount) || 0);
+        saveAccounts();
+        if (target.linkedTxId) {
+          transactions = transactions.filter(t => t.id !== target.linkedTxId);
+          saveTransactions();
+        }
+      }
+
+      gifts = gifts.filter(g => g.id !== id);
+      saveGifts();
+      pushFullStateToCloud();
+      renderAll();
+    }
+  });
+
+  document.getElementById('closeGiftTransferBtn').addEventListener('click', closeGiftTransferModal);
+  document.getElementById('cancelGiftTransferBtn').addEventListener('click', closeGiftTransferModal);
+
+  document.getElementById('giftTransferForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const giftId = Number(document.getElementById('transferGiftId').value);
+    const targetAccount = document.getElementById('transferTargetAccount').value;
+    const target = gifts.find(g => g.id === giftId);
+    if (!target || target.type !== 'cash' || !targetAccount) return;
+
+    const linkedTxId = Date.now() + 1;
+    const txMemo = `${target.event}（${target.from}）手元現金より入金`;
+
+    accountBalances[targetAccount] = (accountBalances[targetAccount] || 0) + (Number(target.amount) || 0);
+    saveAccounts();
+
+    transactions.push({
+      id: linkedTxId,
+      type: 'income',
+      date: formatDateISO(new Date()),
+      account: targetAccount,
+      amount: Number(target.amount),
+      memo: txMemo,
+      cycleKey: null,
+      paid: true
+    });
+    saveTransactions();
+
+    if (SHEET_TARGET_ACCOUNTS.includes(targetAccount)) {
+      syncToSpreadsheet({
+        action: 'single_tx',
+        type: 'income',
+        account: targetAccount,
+        amount: Number(target.amount),
+        memo: txMemo
+      });
+    }
+
+    target.type = 'account';
+    target.account = targetAccount;
+    target.linkedTxId = linkedTxId;
+    saveGifts();
+    pushFullStateToCloud();
+
+    closeGiftTransferModal();
+    renderAll();
+  });
 
   document.querySelectorAll('.tx-tab').forEach(btn => {
     btn.addEventListener('click', () => setTxType(btn.dataset.type));
@@ -1765,6 +2023,7 @@ function renderAll() {
   renderTodoList();
   renderDashboard();
   renderAccounts();
+  renderGifts();
   renderCalendar();
   renderSelectedDayPanel();
   renderHistory();

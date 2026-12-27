@@ -176,6 +176,10 @@ body {
   background: #d97706;
 }
 
+.badge-gift {
+  background: #9333ea;
+}
+
 .advance-card {
   border-left: 5px solid #f59e0b;
 }
@@ -250,6 +254,161 @@ body {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+}
+
+/* もらいもの・金券管理カード */
+.gift-card {
+  border-left: 5px solid #9333ea;
+}
+
+.gift-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+@media (max-width: 420px) {
+  .gift-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gift-stat-box {
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.gift-stat-box.cash {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.gift-stat-box.voucher {
+  background: #faf5ff;
+  border-color: #e9d5ff;
+}
+
+.gift-stat-box.account {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.gift-stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.gift-stat-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.gift-form-panel {
+  background: #faf5ff;
+  border: 1px solid #e9d5ff;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.btn-gift {
+  background: #9333ea;
+  color: #ffffff;
+}
+
+.gift-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gift-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gift-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.gift-item-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gift-item-event {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.gift-item-from {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.gift-item-amount {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #6b21a8;
+}
+
+.gift-item-meta {
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.gift-type-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 4px;
+}
+
+.gift-type-tag.cash {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.gift-type-tag.voucher {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.gift-type-tag.account {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.gift-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .todo-progress-wrap {

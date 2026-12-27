@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>給与使途分配・クレカ管理システム</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="app-header">
@@ -160,7 +160,83 @@
       </form>
     </section>
 
-    <!-- 7. 翌々月引き落とし予定 -->
+    <!-- 7. もらいもの・金券管理（独立データ） -->
+    <section class="card gift-card" id="sec-gifts">
+      <div class="card-header-flex">
+        <div>
+          <span class="badge badge-gift">もらいもの・金券管理</span>
+          <p class="helper-text">誕生日・クリスマス・お年玉等の記録（口座へ入れた分は自動連動）</p>
+        </div>
+        <button type="button" class="btn-outline-sm" id="toggleGiftFormBtn">＋ 記録を追加</button>
+      </div>
+
+      <div class="gift-summary-grid">
+        <div class="gift-stat-box cash">
+          <span class="gift-stat-label">手元現金（保管分）</span>
+          <strong class="gift-stat-val" id="giftCashTotal">¥0</strong>
+        </div>
+        <div class="gift-stat-box voucher">
+          <span class="gift-stat-label">図書カード・商品券</span>
+          <strong class="gift-stat-val" id="giftVoucherTotal">¥0</strong>
+        </div>
+        <div class="gift-stat-box account">
+          <span class="gift-stat-label">口座入金済</span>
+          <strong class="gift-stat-val" id="giftAccountTotal">¥0</strong>
+        </div>
+      </div>
+
+      <form id="giftForm" class="gift-form-panel hidden">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="giftDate">日付</label>
+            <input type="date" id="giftDate" required>
+          </div>
+          <div class="form-group">
+            <label for="giftEvent">行事・イベント</label>
+            <select id="giftEvent" required>
+              <option value="誕生日">誕生日</option>
+              <option value="クリスマス">クリスマス</option>
+              <option value="お年玉">お年玉</option>
+              <option value="入学・進学祝い">入学・進学祝い</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="giftFrom">もらった人</label>
+            <input type="text" id="giftFrom" placeholder="例: おばあちゃん、親戚、父親" required>
+          </div>
+          <div class="form-group">
+            <label for="giftAmount">金額（円）</label>
+            <input type="number" id="giftAmount" min="1" placeholder="例: 10000" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="giftType">受取・保管方法</label>
+            <select id="giftType" required>
+              <option value="cash">現金（手元で保管）</option>
+              <option value="account">口座へ入金（残高に自動反映）</option>
+              <option value="voucher">図書カード・商品券（金券）</option>
+            </select>
+          </div>
+          <div class="form-group hidden" id="giftAccountGroup">
+            <label for="giftAccount">入金先の口座</label>
+            <select id="giftAccount"></select>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="giftMemo">メモ（任意）</label>
+          <input type="text" id="giftMemo" placeholder="例: 図書カードNEXT、JCBギフトカードなど">
+        </div>
+        <button type="submit" class="btn btn-gift btn-block">もらいものを記録する</button>
+      </form>
+
+      <ul class="gift-list" id="giftList"></ul>
+    </section>
+
+    <!-- 8. 翌々月引き落とし予定 -->
     <section class="card" id="sec-future-pay">
       <div class="card-header-flex">
         <span class="badge badge-sub">翌々月引き落とし予定</span>
@@ -173,7 +249,7 @@
       </div>
     </section>
 
-    <!-- 8. カレンダー -->
+    <!-- 9. カレンダー -->
     <section class="card" id="sec-calendar">
       <div class="calendar-header">
         <h2>カレンダー</h2>
@@ -206,7 +282,7 @@
       </div>
     </section>
 
-    <!-- 9. 履歴一覧 -->
+    <!-- 10. 履歴一覧 -->
     <section class="card" id="sec-history">
       <div class="card-header-flex">
         <h2>履歴一覧</h2>
@@ -251,13 +327,13 @@
       </div>
 
       <div class="tutorial-step hidden" data-step="3">
-        <h3>3. 給与一括分配とATM移動TODO</h3>
-        <p>毎月10日頃に給与明細を確認したら、「給与一括分配」から各口座の予算を入力してください。</p>
+        <h3>3. もらいもの・金券管理</h3>
+        <p>誕生日やクリスマス、お年玉などを口座とは独立したデータで記録できます。</p>
         <div class="tutorial-box">
-          <ol>
-            <li>各口座残高に自動加算されます</li>
-            <li>クレカ利用分を相殺した差額の「ATM移動TODO」が自動生成されます</li>
-          </ol>
+          <ul>
+            <li><strong>現金・金券</strong>：口座残高とは別に集計されます</li>
+            <li><strong>口座へ入金</strong>：選んだ口座の残高と履歴に自動で連動します</li>
+          </ul>
         </div>
       </div>
 
@@ -300,6 +376,28 @@
     </div>
   </div>
 
-  <script src="script.js?v=2"></script>
+  <!-- 手元現金を口座へ移すモーダル -->
+  <div class="modal-backdrop hidden" id="giftTransferModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong>口座へ入金・移動する</strong>
+        <button type="button" class="close-btn" id="closeGiftTransferBtn">×</button>
+      </div>
+      <p class="helper-text" id="giftTransferInfo" style="margin-bottom: 12px;"></p>
+      <form id="giftTransferForm">
+        <input type="hidden" id="transferGiftId">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="transferTargetAccount">入金先の口座</label>
+          <select id="transferTargetAccount" required></select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelGiftTransferBtn">キャンセル</button>
+          <button type="submit" class="btn btn-primary">口座へ入金する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js?v=3"></script>
 </body>
 </html>
