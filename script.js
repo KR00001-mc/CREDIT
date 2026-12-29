@@ -5,6 +5,7 @@ const STORAGE_KEY_TXS = 'cc_manager_txs_v2';
 const STORAGE_KEY_GIFTS = 'cc_manager_gifts_v1';
 const STORAGE_KEY_TODO_STATE = 'cc_manager_todo_state_v1';
 const STORAGE_KEY_TUTORIAL_SEEN = 'cc_manager_tutorial_seen_v2';
+const STORAGE_KEY_ACTUAL_SHIGA = 'cc_manager_actual_shiga_v1';
 
 const ACCOUNT_DEFS = [
   {
@@ -624,57 +625,61 @@ function applyDailyLayoutPriority() {
     modeLabel = '優先: 引落・給与明細確認';
     orderMap = {
       'sec-banner': 1,
-      'sec-advance': 2,
-      'sec-next-pay': 3,
-      'sec-accounts': 4,
-      'sec-input': 5,
-      'sec-gifts': 6,
-      'sec-todo': 7,
-      'sec-future-pay': 8,
-      'sec-calendar': 9,
-      'sec-history': 10
+      'sec-reconcile': 2,
+      'sec-advance': 3,
+      'sec-next-pay': 4,
+      'sec-accounts': 5,
+      'sec-input': 6,
+      'sec-gifts': 7,
+      'sec-todo': 8,
+      'sec-future-pay': 9,
+      'sec-calendar': 10,
+      'sec-history': 11
     };
   } else if (today.getTime() < salaryInfo.actual.getTime()) {
     modeLabel = '優先: 15日締め前チェック';
     orderMap = {
       'sec-banner': 1,
-      'sec-advance': 2,
-      'sec-input': 3,
-      'sec-next-pay': 4,
-      'sec-accounts': 5,
-      'sec-gifts': 6,
-      'sec-todo': 7,
-      'sec-future-pay': 8,
-      'sec-calendar': 9,
-      'sec-history': 10
+      'sec-reconcile': 2,
+      'sec-advance': 3,
+      'sec-input': 4,
+      'sec-next-pay': 5,
+      'sec-accounts': 6,
+      'sec-gifts': 7,
+      'sec-todo': 8,
+      'sec-future-pay': 9,
+      'sec-calendar': 10,
+      'sec-history': 11
     };
   } else if (d <= 19 && !isTodoAllDone) {
     modeLabel = '優先: 給料日ATM移動TODO';
     orderMap = {
       'sec-banner': 1,
       'sec-todo': 2,
-      'sec-advance': 3,
-      'sec-accounts': 4,
-      'sec-input': 5,
-      'sec-gifts': 6,
-      'sec-next-pay': 7,
-      'sec-future-pay': 8,
-      'sec-calendar': 9,
-      'sec-history': 10
+      'sec-reconcile': 3,
+      'sec-advance': 4,
+      'sec-accounts': 5,
+      'sec-input': 6,
+      'sec-gifts': 7,
+      'sec-next-pay': 8,
+      'sec-future-pay': 9,
+      'sec-calendar': 10,
+      'sec-history': 11
     };
   } else {
     modeLabel = '優先: 日常利用・残高確認';
     orderMap = {
       'sec-banner': 1,
-      'sec-advance': 2,
-      'sec-input': 3,
-      'sec-accounts': 4,
-      'sec-gifts': 5,
-      'sec-next-pay': 6,
-      'sec-future-pay': 7,
-      'sec-calendar': 8,
-      'sec-history': 9,
-      'sec-todo': 10
+      'sec-reconcile': 2,
+      'sec-advance': 3,
+      'sec-input': 4,
+      'sec-accounts': 5,
+      'sec-gifts': 6,
+      'sec-next-pay': 7,
+      'sec-future-pay': 8,
+      'sec-calendar': 9,
+      'sec-history': 10,
+      'sec-todo': 11
     };
   }
 
@@ -688,6 +693,83 @@ function applyDailyLayoutPriority() {
   const tagEl = document.getElementById('priorityModeTag');
   if (tagEl) {
     tagEl.textContent = modeLabel;
+  }
+}
+
+function renderReconcileCard() {
+  const { nextKey, futureKey } = getUpcomingCycleKeys();
+  const nextSummary = calculateCycleSummary(nextKey);
+  const futureSummary = calculateCycleSummary(futureKey);
+
+  const [ny, nm] = nextKey.split('-').map(Number);
+  const [fy, fm] = futureKey.split('-').map(Number);
+
+  document.getElementById('recJcb1Label').textContent = `MyJCB（${nm}月お支払い）`;
+  document.getElementById('recJcb1').textContent = formatYen(nextSummary.grossTotal);
+  document.getElementById('recJcb1Sub').textContent = `${ny}年${nm}月払い（確定・総支払額）`;
+
+  document.getElementById('recJcb2Label').textContent = `MyJCB（${fm}月お支払い）`;
+  document.getElementById('recJcb2').textContent = formatYen(futureSummary.grossTotal);
+  document.getElementById('recJcb2Sub').textContent = `${fy}年${fm}月払い（未確定・総支払額）`;
+
+  const freeBal = Number(accountBalances.free) || 0;
+  const mcBal = Number(accountBalances.mc) || 0;
+  const shigaTheoryTotal = freeBal + mcBal;
+
+  document.getElementById('recShigaTotal').textContent = formatYen(shigaTheoryTotal);
+  document.getElementById('recShigaBreakdown').textContent = `自由費 ${formatYen(freeBal)} ＋ マクド ${formatYen(mcBal)}`;
+
+  updateReconcileDiffView();
+}
+
+function updateReconcileDiffView() {
+  const inputEl = document.getElementById('actualShigaInput');
+  const resultEl = document.getElementById('reconcileDiffResult');
+  const rawVal = inputEl.value.trim();
+
+  if (rawVal === '') {
+    localStorage.removeItem(STORAGE_KEY_ACTUAL_SHIGA);
+    resultEl.classList.add('hidden');
+    return;
+  }
+
+  localStorage.setItem(STORAGE_KEY_ACTUAL_SHIGA, rawVal);
+  const actualVal = Number(rawVal);
+  if (isNaN(actualVal)) {
+    resultEl.classList.add('hidden');
+    return;
+  }
+
+  const freeBal = Number(accountBalances.free) || 0;
+  const mcBal = Number(accountBalances.mc) || 0;
+  const theoryTotal = freeBal + mcBal;
+  const diff = actualVal - theoryTotal;
+
+  resultEl.classList.remove('hidden', 'match', 'mismatch');
+
+  if (diff === 0) {
+    resultEl.classList.add('match');
+    resultEl.innerHTML = `<span>ピッタリ一致しています（差額 ¥0）</span>`;
+  } else {
+    resultEl.classList.add('mismatch');
+    const sign = diff > 0 ? '+' : '-';
+    const diffText = diff > 0
+      ? `実際残高が ${sign}${formatYen(Math.abs(diff))} 多いです`
+      : `実際残高が ${sign}${formatYen(Math.abs(diff))} 少ないです`;
+    resultEl.innerHTML = `
+      <span>${diffText}</span>
+      <button type="button" class="reconcile-fix-btn" id="applyShigaDiffBtn">自由費に差額を反映して合わせる</button>
+    `;
+
+    document.getElementById('applyShigaDiffBtn').addEventListener('click', () => {
+      const newFree = freeBal + diff;
+      if (confirm(`滋賀銀行（自由費）を ${formatYen(freeBal)} → ${formatYen(newFree)} に修正し、滋賀銀行の合計を ${formatYen(actualVal)} に合わせますか？`)) {
+        accountBalances.free = newFree;
+        saveAccounts();
+        pushFullStateToCloud();
+        renderAll();
+      }
+    });
   }
 }
 
@@ -1562,6 +1644,18 @@ function initApp() {
   const todayStr = formatDateISO(new Date());
   document.getElementById('txDate').value = todayStr;
   document.getElementById('giftDate').value = todayStr;
+
+  const savedActualShiga = localStorage.getItem(STORAGE_KEY_ACTUAL_SHIGA);
+  if (savedActualShiga !== null) {
+    document.getElementById('actualShigaInput').value = savedActualShiga;
+  }
+
+  document.getElementById('actualShigaInput').addEventListener('input', updateReconcileDiffView);
+  document.getElementById('clearActualShigaBtn').addEventListener('click', () => {
+    document.getElementById('actualShigaInput').value = '';
+    updateReconcileDiffView();
+  });
+
   setTxType('card');
   initFloatingNav();
 
@@ -2056,6 +2150,7 @@ function initApp() {
 
 function renderAll() {
   renderActionBanner();
+  renderReconcileCard();
   renderAdvancePendingList();
   renderTodoList();
   renderDashboard();

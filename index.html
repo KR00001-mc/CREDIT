@@ -30,6 +30,46 @@
         <div id="schedulePills" class="schedule-pills"></div>
       </section>
 
+      <!-- 1.5. 公式アプリ突合チェック -->
+      <section id="sec-reconcile" class="card reconcile-card">
+        <div class="section-header">
+          <h2>公式アプリ突合チェック</h2>
+          <span class="badge badge-sub">MyJCB / 滋賀銀行</span>
+        </div>
+
+        <div class="reconcile-grid">
+          <div class="reconcile-item">
+            <span class="reconcile-label" id="recJcb1Label">MyJCB（翌月確定）</span>
+            <strong class="reconcile-val" id="recJcb1">¥0</strong>
+            <span class="reconcile-sub" id="recJcb1Sub">総支払額ベース</span>
+          </div>
+          <div class="reconcile-item">
+            <span class="reconcile-label" id="recJcb2Label">MyJCB（翌々月未確定）</span>
+            <strong class="reconcile-val" id="recJcb2">¥0</strong>
+            <span class="reconcile-sub" id="recJcb2Sub">総支払額ベース</span>
+          </div>
+
+          <div class="reconcile-item reconcile-item-wide">
+            <div class="reconcile-wide-left">
+              <span class="reconcile-label">滋賀銀行 理論残高（自由費＋マクド）</span>
+              <span class="reconcile-sub" id="recShigaBreakdown">自由費 ¥0 ＋ マクド ¥0</span>
+            </div>
+            <strong class="reconcile-val" id="recShigaTotal">¥0</strong>
+          </div>
+        </div>
+
+        <div class="reconcile-diff-box">
+          <label class="reconcile-input-label">
+            <span>滋賀銀行アプリの実際残高（円）を入力してズレ確認</span>
+            <div class="reconcile-input-row">
+              <input type="number" id="actualShigaInput" placeholder="例: 32203">
+              <button type="button" class="btn-outline-sm" id="clearActualShigaBtn">クリア</button>
+            </div>
+          </label>
+          <div id="reconcileDiffResult" class="reconcile-diff-result hidden"></div>
+        </div>
+      </section>
+
       <!-- 2. 立替・回収待ちリスト（未回収がある時のみ表示） -->
       <section id="sec-advance" class="card advance-card hidden">
         <div class="section-header">
@@ -350,8 +390,8 @@
         <p>クレカ登録時に「立替あり」にチェックすると、締日内に入金予定の分だけ「実質使える額」に戻して計算されます。</p>
       </div>
       <div class="tutorial-step hidden" data-step="4">
-        <h4>4. もらいもの・金券管理</h4>
-        <p>毎年<strong>11月〜翌年2月のみ</strong>自動で表示されます。手元現金や図書カード、口座入金済みを分けて管理できます。</p>
+        <h4>4. 公式アプリ突合チェック</h4>
+        <p>MyJCBの1月・2月支払額と滋賀銀行の普通残高（自由費＋マクド）を一目で比較でき、実際残高を入力すると差額の自動補正もできます。</p>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-outline-sm" id="prevStepBtn">前へ</button>

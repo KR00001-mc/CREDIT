@@ -279,6 +279,120 @@ body {
   color: var(--warning);
 }
 
+/* 公式アプリ突合チェック */
+.reconcile-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.reconcile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.reconcile-item {
+  background: var(--surface-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reconcile-item-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.reconcile-wide-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reconcile-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.reconcile-val {
+  font-size: 1.38rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.reconcile-sub {
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.reconcile-diff-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.reconcile-input-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.reconcile-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.reconcile-input-row input {
+  flex: 1;
+}
+
+.reconcile-diff-result {
+  margin-top: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reconcile-diff-result.match {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.reconcile-diff-result.mismatch {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.reconcile-fix-btn {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Highlight & Amounts */
 .highlight-card {
   background: #ffffff;
