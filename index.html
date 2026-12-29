@@ -2,19 +2,24 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>クレカ＆口座キャッシュフロー管理</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>クレカ＆口座管理</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="container">
     <header class="header">
       <div class="header-top">
-        <h1>クレカ＆口座管理</h1>
-        <button type="button" class="btn-outline-sm" id="openTutorialBtn">使い方</button>
+        <div>
+          <p class="header-eyebrow">PERSONAL FINANCE</p>
+          <h1>クレカ＆口座管理</h1>
+        </div>
+        <button type="button" class="btn-outline-sm" id="openTutorialBtn">ガイド</button>
       </div>
-      <p class="subtitle">月末締・15日給料 / 15日締・翌月10日クレカ払い</p>
-      <div id="priorityModeTag" class="priority-mode-tag">表示順: 自動最適化</div>
+      <div class="header-meta">
+        <p class="subtitle">月末締・15日給料 / 15日締・翌月10日払い</p>
+        <div id="priorityModeTag" class="priority-mode-tag">表示順: 自動最適化</div>
+      </div>
     </header>
 
     <main id="mainGrid" class="main-grid">
@@ -44,7 +49,7 @@
         <p class="helper-text" id="nextPayPeriodText"></p>
         <p class="shift-note hidden" id="nextPayShiftNote"></p>
         <ul id="nextPayBreakdown" class="breakdown-list"></ul>
-        <button type="button" class="btn btn-primary btn-block mt-12" id="markPaidBtn">この月の引き落としを完了する</button>
+        <button type="button" class="btn btn-primary btn-block mt-16" id="markPaidBtn">この月の引き落としを完了する</button>
       </section>
 
       <!-- 4. 翌々月クレカ引き落とし -->
@@ -66,7 +71,7 @@
         </div>
 
         <form id="salaryAllocForm" class="alloc-form hidden">
-          <p class="helper-text mb-8">給与振込日（15日）の予算を各口座に加算し、スプレッドシートへ同期＆ATM移動TODOを自動計算します。</p>
+          <p class="helper-text mb-10">給与振込日（15日）の予算を各口座に加算し、スプレッドシートへ同期＆ATM移動TODOを自動計算します。</p>
           <div class="alloc-grid">
             <label>自由費（滋賀）<input type="number" id="allocFree" min="0" value="27194"></label>
             <label>マクド（滋賀）<input type="number" id="allocMc" min="0" value="3000"></label>
@@ -75,7 +80,7 @@
             <label>NISA積立（関西みらい）<input type="number" id="allocNisa" min="0" value="10000"></label>
             <label>普通貯金（ゆうちょ）<input type="number" id="allocSaving" min="0" value="6000"></label>
           </div>
-          <button type="submit" class="btn btn-success btn-block mt-12">この内容で残高加算＆シート同期</button>
+          <button type="submit" class="btn btn-success btn-block mt-16">この内容で残高加算＆シート同期</button>
         </form>
 
         <div id="accountList" class="account-list"></div>
@@ -148,7 +153,7 @@
             </div>
           </div>
 
-          <button type="submit" id="txSubmitBtn" class="btn btn-primary btn-block mt-12">クレカ利用として記録する</button>
+          <button type="submit" id="txSubmitBtn" class="btn btn-primary btn-block mt-16">クレカ利用として記録する</button>
         </form>
       </section>
 
@@ -158,7 +163,7 @@
           <h2>もらいもの・金券管理</h2>
           <button type="button" class="btn-outline-sm" id="toggleGiftFormBtn">＋ 記録を追加</button>
         </div>
-        <p class="helper-text mb-8">誕生日・クリスマス・お年玉などの記録（11月〜翌年2月のみ表示）</p>
+        <p class="helper-text mb-10">誕生日・クリスマス・お年玉などの記録（11月〜翌年2月のみ表示）</p>
 
         <div class="gift-stats">
           <div class="gift-stat-box">
@@ -213,7 +218,7 @@
           <label>メモ（任意）
             <input type="text" id="giftMemo" placeholder="例: 図書カードNEXTなど">
           </label>
-          <button type="submit" class="btn btn-primary btn-block mt-12">この内容で登録する</button>
+          <button type="submit" class="btn btn-primary btn-block mt-16">この内容で登録する</button>
         </form>
 
         <ul id="giftList" class="gift-list"></ul>
@@ -257,6 +262,26 @@
     </main>
   </div>
 
+  <!-- フローティング・ボトムナビゲーション（グラスモーフィズム） -->
+  <nav class="floating-nav" aria-label="メインナビゲーション">
+    <button type="button" class="nav-item active" data-target="sec-banner" aria-label="ホーム">
+      <svg viewBox="0 0 24 24" class="nav-icon"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+    </button>
+    <button type="button" class="nav-item" data-target="sec-accounts" aria-label="口座">
+      <svg viewBox="0 0 24 24" class="nav-icon"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
+    </button>
+    <button type="button" class="nav-item" data-target="sec-input" aria-label="登録">
+      <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+    </button>
+    <button type="button" class="nav-item" data-target="sec-calendar" aria-label="カレンダー">
+      <svg viewBox="0 0 24 24" class="nav-icon"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    </button>
+    <button type="button" class="nav-item" data-target="sec-history" aria-label="履歴">
+      <svg viewBox="0 0 24 24" class="nav-icon"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+      <span id="navHistoryDot" class="nav-dot hidden" aria-hidden="true"></span>
+    </button>
+  </nav>
+
   <!-- もらいもの：手元現金を口座へ移すモーダル -->
   <div id="giftTransferModal" class="modal hidden">
     <div class="modal-content">
@@ -285,7 +310,7 @@
         <h3>立替内容の変更</h3>
         <button type="button" class="close-btn" id="closeAdvanceEditBtn">&times;</button>
       </div>
-      <p id="editAdvTitleText" class="helper-text mb-8"></p>
+      <p id="editAdvTitleText" class="helper-text mb-10"></p>
       <form id="advanceEditForm">
         <input type="hidden" id="editAdvTxId">
         <div class="form-row">
@@ -296,7 +321,7 @@
             <input type="date" id="editAdvDueDate" required>
           </label>
         </div>
-        <p id="editAdvPreview" class="helper-text mb-8"></p>
+        <p id="editAdvPreview" class="helper-text mb-10"></p>
         <div class="modal-actions">
           <button type="button" class="btn-outline-sm" id="cancelAdvanceEditBtn">キャンセル</button>
           <button type="submit" class="btn btn-primary">保存する</button>

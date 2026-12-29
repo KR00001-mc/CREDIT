@@ -695,10 +695,15 @@ function renderAdvancePendingList() {
   const secEl = document.getElementById('sec-advance');
   const listEl = document.getElementById('advancePendingList');
   const totalLabelEl = document.getElementById('advancePendingTotalLabel');
+  const navDotEl = document.getElementById('navHistoryDot');
 
   const pendingList = transactions
     .filter(t => t.type === 'card' && t.isAdvance && !t.advanceReceived && (t.advanceAmount || 0) > 0)
     .sort((a, b) => (a.advanceDueDate || '').localeCompare(b.advanceDueDate || '') || b.id - a.id);
+
+  if (navDotEl) {
+    navDotEl.classList.toggle('hidden', pendingList.length === 0);
+  }
 
   if (pendingList.length === 0) {
     secEl.classList.add('hidden');
@@ -1468,7 +1473,7 @@ function setTxType(type) {
 
   const submitBtn = document.getElementById('txSubmitBtn');
   const memoInput = document.getElementById('txMemo');
-  submitBtn.className = 'btn btn-block';
+  submitBtn.className = 'btn btn-block mt-16';
 
   if (type === 'card') {
     submitBtn.classList.add('btn-primary');
@@ -1529,6 +1534,26 @@ function populateAccountSelect(selectEl) {
   });
 }
 
+function initFloatingNav() {
+  const navItems = document.querySelectorAll('.floating-nav .nav-item');
+  navItems.forEach(btn => {
+    btn.addEventListener('click', () => {
+      navItems.forEach(item => item.classList.remove('active'));
+      btn.classList.add('active');
+
+      const targetId = btn.dataset.target;
+      const targetEl = document.getElementById(targetId);
+      if (targetEl) {
+        if (targetId === 'sec-banner') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+  });
+}
+
 function initApp() {
   populateAccountSelect(document.getElementById('txAccount'));
   populateAccountSelect(document.getElementById('giftAccount'));
@@ -1538,6 +1563,7 @@ function initApp() {
   document.getElementById('txDate').value = todayStr;
   document.getElementById('giftDate').value = todayStr;
   setTxType('card');
+  initFloatingNav();
 
   // もらいもの・金券管理イベント
   document.getElementById('toggleGiftFormBtn').addEventListener('click', () => {
