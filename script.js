@@ -742,6 +742,17 @@ function renderAdvancePendingList() {
 }
 
 function renderGifts() {
+  const secEl = document.getElementById('sec-gifts');
+  const currentMonth = new Date().getMonth() + 1;
+  // 毎年11月〜翌年2月のみ表示（3月〜10月は非表示）
+  const isGiftSeason = currentMonth >= 11 || currentMonth <= 2;
+
+  if (!isGiftSeason) {
+    secEl.classList.add('hidden');
+    return;
+  }
+  secEl.classList.remove('hidden');
+
   const cashTotal = gifts
     .filter(g => g.type === 'cash')
     .reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
