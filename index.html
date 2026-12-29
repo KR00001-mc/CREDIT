@@ -306,18 +306,23 @@
   <nav class="floating-nav" aria-label="メインナビゲーション">
     <button type="button" class="nav-item active" data-target="sec-banner" aria-label="ホーム">
       <svg viewBox="0 0 24 24" class="nav-icon"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg>
-    </button>
-    <button type="button" class="nav-item" data-target="sec-accounts" aria-label="口座">
-      <svg viewBox="0 0 24 24" class="nav-icon"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
+      <span class="nav-label">ホーム</span>
     </button>
     <button type="button" class="nav-item" data-target="sec-input" aria-label="登録">
       <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      <span class="nav-label">登録</span>
+    </button>
+    <button type="button" class="nav-item" data-target="sec-accounts" aria-label="口座">
+      <svg viewBox="0 0 24 24" class="nav-icon"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg>
+      <span class="nav-label">口座</span>
     </button>
     <button type="button" class="nav-item" data-target="sec-calendar" aria-label="カレンダー">
       <svg viewBox="0 0 24 24" class="nav-icon"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span class="nav-label">予定</span>
     </button>
     <button type="button" class="nav-item" data-target="sec-history" aria-label="履歴">
       <svg viewBox="0 0 24 24" class="nav-icon"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+      <span class="nav-label">履歴</span>
       <span id="navHistoryDot" class="nav-dot hidden" aria-hidden="true"></span>
     </button>
   </nav>
