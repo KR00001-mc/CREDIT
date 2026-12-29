@@ -84,6 +84,9 @@ const DEFAULT_ALLOCATIONS = {
 const SHEET_TARGET_ACCOUNTS = ['travel', 'debt', 'nisa', 'saving'];
 const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
+const HISTORY_PAGE_SIZE = 15;
+let historyVisibleLimit = HISTORY_PAGE_SIZE;
+
 let accountBalances = loadAccounts();
 let transactions = loadTransactions();
 let gifts = loadGifts();
@@ -1424,73 +1427,180 @@ function renderSelectedDayPanel() {
   });
 }
 
+function syncHistoryMonthOptions() {
+  const selectEl = document.getElementById('filterHistoryMonth');
+  if (!selectEl) return;
+
+  const currentVal = selectEl.value || 'all';
+  const monthSet = new Set();
+  transactions.forEach(t => {
+    if (t.date && t.date.length >= 7) {
+      monthSet.add(t.date.slice(0, 7));
+    }
+  });
+
+  const sortedMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+  selectEl.innerHTML = '<option value="all">すべての月</option>';
+  sortedMonths.forEach(ym => {
+    const [y, m] = ym.split('-').map(Number);
+    const opt = document.createElement('option');
+    opt.value = ym;
+    opt.textContent = `${y}年${m}月`;
+    selectEl.appendChild(opt);
+  });
+
+  if (sortedMonths.includes(currentVal)) {
+    selectEl.value = currentVal;
+  } else {
+    selectEl.value = 'all';
+  }
+}
+
 function renderHistory() {
-  const listEl = document.getElementById('historyList');
+  syncHistoryMonthOptions();
+
+  const containerEl = document.getElementById('historyList');
+  const countBadgeEl = document.getElementById('historyCountBadge');
+  const moreWrapEl = document.getElementById('historyMoreWrap');
+  const showMoreBtn = document.getElementById('showMoreHistoryBtn');
+
   const filter = document.getElementById('filterHistory').value;
-  listEl.innerHTML = '';
+  const monthFilter = document.getElementById('filterHistoryMonth').value;
+  const keyword = (document.getElementById('searchHistory').value || '').trim().toLowerCase();
+
+  containerEl.innerHTML = '';
 
   const filtered = transactions
     .filter(t => {
-      if (filter === 'unpaid') return t.type === 'card' && !t.paid;
-      if (filter === 'cashflow') return t.type === 'withdraw' || t.type === 'income';
+      if (filter === 'unpaid' && !(t.type === 'card' && !t.paid)) return false;
+      if (filter === 'cashflow' && !(t.type === 'withdraw' || t.type === 'income')) return false;
+      if (monthFilter !== 'all' && !(t.date && t.date.startsWith(monthFilter))) return false;
+      if (keyword) {
+        const hay = `${t.memo || ''} ${formatAccountLabel(t.account)} ${t.date || ''}`.toLowerCase();
+        if (!hay.includes(keyword)) return false;
+      }
       return true;
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 
+  countBadgeEl.textContent = `${filtered.length}件`;
+
   if (filtered.length === 0) {
-    listEl.innerHTML = '<li class="helper-text">該当する履歴はありません</li>';
+    containerEl.innerHTML = '<div class="helper-text">該当する履歴はありません</div>';
+    moreWrapEl.classList.add('hidden');
     return;
   }
 
-  filtered.forEach(item => {
-    const li = document.createElement('li');
-    const isPaidCard = item.type === 'card' && item.paid;
-    li.className = `history-item ${isPaidCard ? 'paid' : ''}`;
+  const visibleItems = filtered.slice(0, historyVisibleLimit);
 
-    let typeLabel = '';
-    let amountClass = '';
-    let sign = '';
-    if (item.type === 'card') {
-      typeLabel = `クレカ / ${formatCycleLabel(item.cycleKey)}${item.paid ? '（引落済）' : ''}`;
-      amountClass = 'amount-minus';
-      sign = '-';
-    } else if (item.type === 'withdraw') {
-      typeLabel = '即時出金・振替（残高反映済）';
-      amountClass = 'amount-minus';
-      sign = '-';
-    } else {
-      typeLabel = '臨時収入・利子（残高加算済）';
-      amountClass = 'amount-plus';
-      sign = '+';
+  // 月ごとにグループ化
+  const groups = new Map();
+  visibleItems.forEach(item => {
+    const ym = (item.date && item.date.length >= 7) ? item.date.slice(0, 7) : 'unknown';
+    if (!groups.has(ym)) {
+      groups.set(ym, []);
     }
-
-    let advHtml = '';
-    let advBtnHtml = '';
-    if (item.type === 'card' && item.isAdvance && (item.advanceAmount || 0) > 0) {
-      if (item.advanceReceived) {
-        advHtml = `<span class="advance-badge offset">立替回収完了済 ${formatYen(item.advanceAmount)}</span>`;
-      } else if (isAdvanceOffsetEligible(item)) {
-        advHtml = `<span class="advance-badge">入金待ち ${formatYen(item.advanceAmount)}（${item.advanceDueDate}予定 / 締日内）</span>`;
-        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">入金完了にする</button>`;
-      } else {
-        advHtml = `<span class="advance-badge">入金待ち ${formatYen(item.advanceAmount)}（${item.advanceDueDate}予定 / 締日後）</span>`;
-        advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">入金完了にする</button>`;
-      }
-    }
-
-    li.innerHTML = `
-      <div class="history-info">
-        <span class="history-title">${escapeHtml(item.memo)}${advHtml}</span>
-        <span class="history-meta">${item.date} / ${formatAccountLabel(item.account)} / ${typeLabel}</span>
-      </div>
-      <div class="history-right">
-        <span class="history-amount ${amountClass}">${sign}${formatYen(item.amount)}</span>
-        ${advBtnHtml}
-        <button type="button" class="delete-btn" data-id="${item.id}">削除</button>
-      </div>
-    `;
-    listEl.appendChild(li);
+    groups.get(ym).push(item);
   });
+
+  groups.forEach((items, ym) => {
+    // 月の小計は絞り込み結果の全件ベースで正確に集計
+    const allMonthItems = filtered.filter(t => ((t.date && t.date.length >= 7) ? t.date.slice(0, 7) : 'unknown') === ym);
+    const outSum = allMonthItems
+      .filter(t => t.type === 'card' || t.type === 'withdraw')
+      .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const inSum = allMonthItems
+      .filter(t => t.type === 'income')
+      .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+    const groupDiv = document.createElement('div');
+    groupDiv.className = 'history-month-group';
+
+    let ymTitle = '日付不明';
+    if (ym !== 'unknown') {
+      const [y, m] = ym.split('-').map(Number);
+      ymTitle = `${y}年${m}月`;
+    }
+
+    const summaryParts = [`${allMonthItems.length}件`];
+    if (outSum > 0) summaryParts.push(`<span class="sum-out">支出 -${formatYen(outSum)}</span>`);
+    if (inSum > 0) summaryParts.push(`<span class="sum-in">入金 +${formatYen(inSum)}</span>`);
+
+    const headerDiv = document.createElement('div');
+    headerDiv.className = 'history-month-header';
+    headerDiv.innerHTML = `
+      <span class="history-month-title">${ymTitle}</span>
+      <span class="history-month-summary">${summaryParts.join(' / ')}</span>
+    `;
+    groupDiv.appendChild(headerDiv);
+
+    const ul = document.createElement('ul');
+    ul.className = 'history-list';
+
+    items.forEach(item => {
+      const li = document.createElement('li');
+      const isPaidCard = item.type === 'card' && item.paid;
+      li.className = `history-item ${isPaidCard ? 'paid' : ''}`;
+
+      let typeLabel = '';
+      let amountClass = '';
+      let sign = '';
+      if (item.type === 'card') {
+        typeLabel = `クレカ / ${formatCycleLabel(item.cycleKey)}${item.paid ? '（引落済）' : ''}`;
+        amountClass = 'amount-minus';
+        sign = '-';
+      } else if (item.type === 'withdraw') {
+        typeLabel = '即時出金・振替（残高反映済）';
+        amountClass = 'amount-minus';
+        sign = '-';
+      } else {
+        typeLabel = '臨時収入・利子（残高加算済）';
+        amountClass = 'amount-plus';
+        sign = '+';
+      }
+
+      let advHtml = '';
+      let advBtnHtml = '';
+      if (item.type === 'card' && item.isAdvance && (item.advanceAmount || 0) > 0) {
+        if (item.advanceReceived) {
+          advHtml = `<span class="advance-badge offset">立替回収完了済 ${formatYen(item.advanceAmount)}</span>`;
+        } else if (isAdvanceOffsetEligible(item)) {
+          advHtml = `<span class="advance-badge">入金待ち ${formatYen(item.advanceAmount)}（${item.advanceDueDate}予定 / 締日内）</span>`;
+          advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">入金完了にする</button>`;
+        } else {
+          advHtml = `<span class="advance-badge">入金待ち ${formatYen(item.advanceAmount)}（${item.advanceDueDate}予定 / 締日後）</span>`;
+          advBtnHtml = `<button type="button" class="advance-done-btn" data-id="${item.id}">入金完了にする</button>`;
+        }
+      }
+
+      li.innerHTML = `
+        <div class="history-info">
+          <span class="history-title">${escapeHtml(item.memo)}${advHtml}</span>
+          <span class="history-meta">${item.date} / ${formatAccountLabel(item.account)} / ${typeLabel}</span>
+        </div>
+        <div class="history-right">
+          <span class="history-amount ${amountClass}">${sign}${formatYen(item.amount)}</span>
+          ${advBtnHtml}
+          <button type="button" class="delete-btn" data-id="${item.id}">削除</button>
+        </div>
+      `;
+      ul.appendChild(li);
+    });
+
+    groupDiv.appendChild(ul);
+    containerEl.appendChild(groupDiv);
+  });
+
+  const remaining = filtered.length - visibleItems.length;
+  if (remaining > 0) {
+    moreWrapEl.classList.remove('hidden');
+    showMoreBtn.textContent = `もっと見る（残り ${remaining} 件）`;
+  } else if (filtered.length > HISTORY_PAGE_SIZE) {
+    moreWrapEl.classList.remove('hidden');
+    showMoreBtn.textContent = '折りたたむ（最新15件に戻す）';
+  } else {
+    moreWrapEl.classList.add('hidden');
+  }
 }
 
 function escapeHtml(str) {
@@ -2070,7 +2180,30 @@ function initApp() {
     }
   });
 
-  document.getElementById('filterHistory').addEventListener('change', renderHistory);
+  document.getElementById('filterHistory').addEventListener('change', () => {
+    historyVisibleLimit = HISTORY_PAGE_SIZE;
+    renderHistory();
+  });
+
+  document.getElementById('filterHistoryMonth').addEventListener('change', () => {
+    historyVisibleLimit = HISTORY_PAGE_SIZE;
+    renderHistory();
+  });
+
+  document.getElementById('searchHistory').addEventListener('input', () => {
+    historyVisibleLimit = HISTORY_PAGE_SIZE;
+    renderHistory();
+  });
+
+  document.getElementById('showMoreHistoryBtn').addEventListener('click', () => {
+    const showMoreBtn = document.getElementById('showMoreHistoryBtn');
+    if (showMoreBtn.textContent.startsWith('折りたたむ')) {
+      historyVisibleLimit = HISTORY_PAGE_SIZE;
+    } else {
+      historyVisibleLimit += 30;
+    }
+    renderHistory();
+  });
 
   document.getElementById('markPaidBtn').addEventListener('click', () => {
     const { nextKey } = getUpcomingCycleKeys();

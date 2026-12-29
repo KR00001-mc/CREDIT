@@ -287,17 +287,31 @@
         </div>
       </section>
 
-      <!-- 10. 履歴一覧 -->
+      <!-- 10. 履歴一覧（検索・月別フィルター・グループ表示・折りたたみ対応） -->
       <section id="sec-history" class="card">
         <div class="section-header">
           <h2>入出金・利用履歴</h2>
-          <select id="filterHistory" class="filter-select">
-            <option value="all">すべて表示</option>
-            <option value="unpaid">未引落クレカのみ</option>
-            <option value="cashflow">即時入出金のみ</option>
-          </select>
+          <span id="historyCountBadge" class="badge badge-sub">0件</span>
         </div>
-        <ul id="historyList" class="history-list"></ul>
+
+        <div class="history-controls">
+          <input type="search" id="searchHistory" class="history-search" placeholder="メモ・口座名で検索...">
+          <div class="history-filter-row">
+            <select id="filterHistoryMonth" class="filter-select">
+              <option value="all">すべての月</option>
+            </select>
+            <select id="filterHistory" class="filter-select">
+              <option value="all">すべて表示</option>
+              <option value="unpaid">未引落クレカのみ</option>
+              <option value="cashflow">即時入出金のみ</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="historyList" class="history-groups"></div>
+        <div id="historyMoreWrap" class="history-more-wrap hidden">
+          <button type="button" class="btn-outline-sm btn-block" id="showMoreHistoryBtn">もっと見る</button>
+        </div>
       </section>
     </main>
   </div>

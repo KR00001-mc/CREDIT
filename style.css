@@ -616,6 +616,7 @@ body {
 }
 
 input[type="text"],
+input[type="search"],
 input[type="number"],
 input[type="date"],
 select {
@@ -1124,12 +1125,81 @@ select:focus {
   color: var(--text-secondary);
 }
 
-/* History */
+/* History (検索・月別フィルター・グループ表示対応) */
+.history-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.history-search {
+  font-size: 0.86rem;
+  padding: 9px 12px;
+  background: var(--surface-subtle);
+  border-color: transparent;
+}
+
+.history-search:focus {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+
+.history-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .filter-select {
-  width: auto;
+  width: 100%;
   font-size: 0.78rem;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: 999px;
+}
+
+.history-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.history-month-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-month-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--surface-subtle);
+  border-radius: 10px;
+  font-size: 0.78rem;
+}
+
+.history-month-title {
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.history-month-summary {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-month-summary .sum-out {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.history-month-summary .sum-in {
+  color: var(--success);
+  font-weight: 600;
 }
 
 .history-list {
@@ -1151,7 +1221,7 @@ select:focus {
 }
 
 .history-item.paid {
-  opacity: 0.55;
+  opacity: 0.58;
   background: var(--surface-subtle);
 }
 
@@ -1202,6 +1272,10 @@ select:focus {
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.history-more-wrap {
+  margin-top: 12px;
 }
 
 /* Floating Bottom Navigation (Glassmorphism) */
