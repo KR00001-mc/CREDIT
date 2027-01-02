@@ -212,6 +212,7 @@ function loadTodoState() {
   }
   return {
     monthKey: currentMonth,
+    allocated: false,
     allocations: { ...DEFAULT_ALLOCATIONS },
     checked: {},
     forceExpand: false
@@ -232,7 +233,7 @@ function formatAccountLabel(id) {
 }
 
 function formatYen(num) {
-  return '¥' + Number(num).toLocaleString('ja-JP');
+  return '¥' + Math.round(Number(num)).toLocaleString('ja-JP');
 }
 
 function formatDateISO(dateObj) {
@@ -245,6 +246,12 @@ function formatDateISO(dateObj) {
 function parseDateISO(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   return new Date(y, m - 1, d);
+}
+
+function diffDaysInclusive(startObj, endObj) {
+  const s = new Date(startObj.getFullYear(), startObj.getMonth(), startObj.getDate());
+  const e = new Date(endObj.getFullYear(), endObj.getMonth(), endObj.getDate());
+  return Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1);
 }
 
 function nthWeekdayOfMonth(year, month, weekday, n) {
@@ -342,6 +349,38 @@ function getActualCardPayDate(year, month) {
     actual,
     isShifted: nominal.getTime() !== actual.getTime()
   };
+}
+
+function getCurrentSalaryPeriod(todayObj = new Date()) {
+  const today = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate());
+  const y = today.getFullYear();
+  const m = today.getMonth() + 1;
+
+  const thisSalary = getActualSalaryDate(y, m).actual;
+
+  let startDate;
+  let nextSalaryDate;
+
+  if (today.getTime() >= thisSalary.getTime()) {
+    startDate = new Date(thisSalary);
+    const nextY = m === 12 ? y + 1 : y;
+    const nextM = m === 12 ? 1 : m + 1;
+    nextSalaryDate = getActualSalaryDate(nextY, nextM).actual;
+  } else {
+    const prevY = m === 1 ? y - 1 : y;
+    const prevM = m === 1 ? 12 : m - 1;
+    startDate = getActualSalaryDate(prevY, prevM).actual;
+    nextSalaryDate = new Date(thisSalary);
+  }
+
+  const endDate = new Date(nextSalaryDate);
+  endDate.setDate(endDate.getDate() - 1);
+
+  const totalDays = diffDaysInclusive(startDate, endDate);
+  const elapsedDays = Math.min(totalDays, diffDaysInclusive(startDate, today));
+  const remainingDays = Math.max(1, totalDays - elapsedDays + 1);
+
+  return { startDate, endDate, nextSalaryDate, totalDays, elapsedDays, remainingDays };
 }
 
 function formatMonthDayWithWeek(dateObj) {
@@ -608,6 +647,131 @@ function buildTodoItems(y, m) {
   return { items, withdrawTotal };
 }
 
+function renderPaceAnalysis() {
+  const period = getCurrentSalaryPeriod(new Date());
+  const startStr = formatDateISO(period.startDate);
+  const endStr = formatDateISO(period.endDate);
+
+  document.getElementById('pacePeriodText').textContent =
+    `期間: ${formatMonthDayWithWeek(period.startDate)} 〜 ${formatMonthDayWithWeek(period.endDate)}（全${period.totalDays}日 / 残り${period.remainingDays}日）`;
+
+  // 滋賀銀行（自由費）の期間内クレカ（立替相殺反映）・即時出金を集計
+  const periodFreeOutTxs = transactions.filter(t => {
+    if (t.account !== 'free') return false;
+    if (t.date < startStr || t.date > endStr) return false;
+    return t.type === 'card' || t.type === 'withdraw';
+  });
+
+  const periodFreeSpent = periodFreeOutTxs.reduce((sum, t) => {
+    const offset = (t.type === 'card' && isAdvanceOffsetEligible(t)) ? (t.advanceAmount || 0) : 0;
+    return sum + Math.max(0, (Number(t.amount) || 0) - offset);
+  }, 0);
+
+  // 期間内の臨時収入（給与分配加算は除く）
+  const periodFreeExtraIncome = transactions
+    .filter(t => t.account === 'free' && t.type === 'income' && t.memo !== '給与分配加算' && t.date >= startStr && t.date <= endStr)
+    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+  // 予算ベース: 現在の「実質使える残高」＋「期間内に使った自由費」から逆算するため、
+  // 給与分配がまだでも既存残高ベースで即座に分析できる
+  const unpaidFreeReserved = transactions
+    .filter(t => t.type === 'card' && !t.paid && t.account === 'free')
+    .reduce((sum, t) => {
+      const offset = isAdvanceOffsetEligible(t) ? (t.advanceAmount || 0) : 0;
+      return sum + Math.max(0, (Number(t.amount) || 0) - offset);
+    }, 0);
+
+  const currentUsable = (Number(accountBalances.free) || 0) - unpaidFreeReserved;
+  const totalBudget = Math.max(0, currentUsable + periodFreeSpent);
+
+  const timeRatio = period.elapsedDays / period.totalDays;
+  const usedRatio = totalBudget > 0 ? periodFreeSpent / totalBudget : (periodFreeSpent > 0 ? 1 : 0);
+
+  const idealSpentSoFar = totalBudget * timeRatio;
+  const idealRemaining = totalBudget - idealSpentSoFar;
+  const paceDiff = currentUsable - idealRemaining; // +なら余裕、-なら使いすぎ
+
+  const baseDailyBudget = totalBudget / period.totalDays;
+  const currentDailyRate = periodFreeSpent / period.elapsedDays;
+  const dailyAllowance = currentUsable / period.remainingDays;
+  const projectedTotalSpend = currentDailyRate * period.totalDays;
+  const projectedEndBalance = totalBudget - projectedTotalSpend;
+
+  const badgeEl = document.getElementById('paceStatusBadge');
+  const boxEl = document.getElementById('paceAdviceBox');
+  const titleEl = document.getElementById('paceAdviceTitle');
+  const descEl = document.getElementById('paceAdviceDesc');
+  const barFillEl = document.getElementById('paceUsedBar');
+
+  badgeEl.className = 'badge';
+  boxEl.className = 'pace-advice-box';
+  barFillEl.className = 'pace-bar-fill';
+
+  if (totalBudget <= 0) {
+    badgeEl.classList.add('badge-sub');
+    badgeEl.textContent = 'データ待ち';
+    boxEl.classList.add('neutral');
+    titleEl.textContent = '自由費の残高・予算がまだ設定されていません';
+    descEl.textContent = '「各口座・積立残高」の給与一括分配または残高修正で金額を入れると、自動でペース判定します。';
+  } else if (currentUsable < 0) {
+    badgeEl.classList.add('badge-danger');
+    badgeEl.textContent = '予算オーバー';
+    boxEl.classList.add('warn');
+    barFillEl.classList.add('warn');
+    titleEl.textContent = '節約必須（すでに予算を超過しています）';
+    descEl.textContent = `次回給料日（${formatMonthDayWithWeek(period.nextSalaryDate)}）まで残り${period.remainingDays}日あります。これ以上の出費は控え、${formatYen(Math.abs(currentUsable))}の補填または翌月予算での調整が必要です。`;
+  } else if (paceDiff >= totalBudget * 0.1) {
+    badgeEl.classList.add('badge-success');
+    badgeEl.textContent = '使ってOK';
+    boxEl.classList.add('good');
+    barFillEl.classList.add('good');
+    titleEl.textContent = '使ってOK（理想ペースより余裕あり）';
+    descEl.textContent = `理想より ${formatYen(paceDiff)} 多く残っています。このままなら給料日前に約 ${formatYen(Math.max(0, projectedEndBalance))} 余るペースです。1日あたり ${formatYen(dailyAllowance)} まで使えます。`;
+  } else if (paceDiff >= -totalBudget * 0.08) {
+    badgeEl.classList.add('badge');
+    badgeEl.textContent = '普通でOK';
+    boxEl.classList.add('neutral');
+    titleEl.textContent = '普通でOK（ほぼ理想ペース）';
+    descEl.textContent = `期間の${Math.round(timeRatio * 100)}%が経過し、使用率は${Math.round(usedRatio * 100)}%です。明日からは1日あたり ${formatYen(dailyAllowance)} を目安に使えば給料日まで問題なく持ちます。`;
+  } else {
+    badgeEl.classList.add('badge-danger');
+    badgeEl.textContent = '節約推奨';
+    boxEl.classList.add('warn');
+    barFillEl.classList.add('warn');
+    titleEl.textContent = '節約推奨（減るペースが速いです）';
+    descEl.textContent = `理想より ${formatYen(Math.abs(paceDiff))} 早く減っています。このままのペース（${formatYen(currentDailyRate)}/日）だと給料日前に ${formatYen(Math.abs(projectedEndBalance))} ${projectedEndBalance < 0 ? '不足' : 'しか残らない'}見込みです。明日からは1日 ${formatYen(dailyAllowance)} 以内に抑えましょう。`;
+  }
+
+  document.getElementById('paceUsedLabel').textContent =
+    `使用済: ${formatYen(periodFreeSpent)} (${Math.round(Math.min(999, usedRatio * 100))}%)`;
+  document.getElementById('paceTimeLabel').textContent =
+    `期間経過: ${period.elapsedDays} / ${period.totalDays}日 (${Math.round(timeRatio * 100)}%)`;
+
+  barFillEl.style.width = `${Math.min(100, Math.max(0, usedRatio * 100))}%`;
+  document.getElementById('paceTimeMarker').style.left = `${Math.min(100, Math.max(0, timeRatio * 100))}%`;
+
+  const remEl = document.getElementById('paceRemainingVal');
+  remEl.textContent = formatYen(currentUsable);
+  remEl.className = `pace-metric-val ${currentUsable < 0 ? 'minus' : ''}`;
+  document.getElementById('paceBudgetSub').textContent =
+    periodFreeExtraIncome > 0
+      ? `予算 ${formatYen(totalBudget)}（うち臨時+${formatYen(periodFreeExtraIncome)}）`
+      : `期間予算 ${formatYen(totalBudget)}`;
+
+  const diffEl = document.getElementById('paceDiffVal');
+  diffEl.textContent = `${paceDiff >= 0 ? '+' : '-'}${formatYen(Math.abs(paceDiff))}`;
+  diffEl.className = `pace-metric-val ${paceDiff >= 0 ? 'plus' : 'minus'}`;
+  document.getElementById('paceIdealSub').textContent = `今日時点の理想残 ${formatYen(idealRemaining)}`;
+
+  document.getElementById('paceDailyAllowVal').textContent = formatYen(Math.max(0, dailyAllowance));
+  document.getElementById('paceDailyBaseSub').textContent = `標準目安 ${formatYen(baseDailyBudget)} /日`;
+
+  const projEl = document.getElementById('paceProjectedEndVal');
+  projEl.textContent = `${projectedEndBalance >= 0 ? '' : '-'}${formatYen(Math.abs(projectedEndBalance))}`;
+  projEl.className = `pace-metric-val ${projectedEndBalance < 0 ? 'minus' : 'plus'}`;
+  document.getElementById('paceCurrentRateSub').textContent = `現ペース ${formatYen(currentDailyRate)} /日`;
+}
+
 function applyDailyLayoutPriority() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -619,7 +783,7 @@ function applyDailyLayoutPriority() {
   const salaryInfo = getActualSalaryDate(y, m);
 
   const { items } = buildTodoItems(y, m);
-  const isTodoAllDone = items.length > 0 && items.every(item => Boolean(todoState.checked[item.id]));
+  const isTodoAllDone = todoState.allocated && items.length > 0 && items.every(item => Boolean(todoState.checked[item.id]));
 
   let modeLabel = '';
   let orderMap = {};
@@ -628,61 +792,65 @@ function applyDailyLayoutPriority() {
     modeLabel = '優先: 引落・給与明細確認';
     orderMap = {
       'sec-banner': 1,
-      'sec-reconcile': 2,
-      'sec-advance': 3,
-      'sec-next-pay': 4,
-      'sec-accounts': 5,
-      'sec-input': 6,
-      'sec-gifts': 7,
-      'sec-todo': 8,
-      'sec-future-pay': 9,
-      'sec-calendar': 10,
-      'sec-history': 11
+      'sec-pace': 2,
+      'sec-reconcile': 3,
+      'sec-advance': 4,
+      'sec-next-pay': 5,
+      'sec-accounts': 6,
+      'sec-input': 7,
+      'sec-gifts': 8,
+      'sec-todo': 9,
+      'sec-future-pay': 10,
+      'sec-calendar': 11,
+      'sec-history': 12
     };
   } else if (today.getTime() < salaryInfo.actual.getTime()) {
     modeLabel = '優先: 15日締め前チェック';
     orderMap = {
       'sec-banner': 1,
-      'sec-reconcile': 2,
-      'sec-advance': 3,
-      'sec-input': 4,
-      'sec-next-pay': 5,
-      'sec-accounts': 6,
-      'sec-gifts': 7,
-      'sec-todo': 8,
-      'sec-future-pay': 9,
-      'sec-calendar': 10,
-      'sec-history': 11
+      'sec-pace': 2,
+      'sec-reconcile': 3,
+      'sec-advance': 4,
+      'sec-input': 5,
+      'sec-next-pay': 6,
+      'sec-accounts': 7,
+      'sec-gifts': 8,
+      'sec-todo': 9,
+      'sec-future-pay': 10,
+      'sec-calendar': 11,
+      'sec-history': 12
     };
   } else if (d <= 19 && !isTodoAllDone) {
     modeLabel = '優先: 給料日ATM移動TODO';
     orderMap = {
       'sec-banner': 1,
       'sec-todo': 2,
-      'sec-reconcile': 3,
-      'sec-advance': 4,
-      'sec-accounts': 5,
-      'sec-input': 6,
-      'sec-gifts': 7,
-      'sec-next-pay': 8,
-      'sec-future-pay': 9,
-      'sec-calendar': 10,
-      'sec-history': 11
+      'sec-pace': 3,
+      'sec-reconcile': 4,
+      'sec-advance': 5,
+      'sec-accounts': 6,
+      'sec-input': 7,
+      'sec-gifts': 8,
+      'sec-next-pay': 9,
+      'sec-future-pay': 10,
+      'sec-calendar': 11,
+      'sec-history': 12
     };
   } else {
     modeLabel = '優先: 日常利用・残高確認';
     orderMap = {
       'sec-banner': 1,
-      'sec-reconcile': 2,
-      'sec-advance': 3,
-      'sec-input': 4,
-      'sec-accounts': 5,
-      'sec-gifts': 6,
-      'sec-next-pay': 7,
-      'sec-future-pay': 8,
-      'sec-calendar': 9,
-      'sec-history': 10,
-      'sec-todo': 11
+      'sec-pace': 2,
+      'sec-reconcile': 3,
+      'sec-advance': 4,
+      'sec-input': 5,
+      'sec-accounts': 6,
+      'sec-gifts': 7,
+      'sec-next-pay': 8,
+      'sec-future-pay': 9,
+      'sec-calendar': 10,
+      'sec-history': 11,
+      'sec-todo': 12
     };
   }
 
@@ -834,7 +1002,6 @@ function renderAdvancePendingList() {
 function renderGifts() {
   const secEl = document.getElementById('sec-gifts');
   const currentMonth = new Date().getMonth() + 1;
-  // 毎年11月〜翌年2月のみ表示（3月〜10月は非表示）
   const isGiftSeason = currentMonth >= 11 || currentMonth <= 2;
 
   if (!isGiftSeason) {
@@ -983,10 +1150,23 @@ function renderTodoList() {
   document.getElementById('todoGuideText').textContent =
     `給料日 ${formatMonthDayWithWeek(salaryInfo.actual)} の翌日 ${formatMonthDayWithWeek(nextDay1)}・翌々日 ${formatMonthDayWithWeek(nextDay2)} 頃に実施`;
 
-  const { items, withdrawTotal } = buildTodoItems(y, m);
-
   const listEl = document.getElementById('paydayTodoList');
   listEl.innerHTML = '';
+
+  if (!todoState.allocated) {
+    document.getElementById('todoProgressBar').style.width = '0%';
+    document.getElementById('todoProgressLabel').textContent = '今月の割り当て額: 未設定';
+    document.getElementById('todoTotalWithdrawLabel').textContent = 'ATM引出合計: ¥—';
+    listEl.innerHTML = `
+      <li class="todo-all-done-box" style="background: var(--surface-subtle);">
+        <div class="todo-all-done-msg" style="color: var(--text-secondary);">今月（${m}月）の割り当て額はまだ設定されていません。</div>
+        <div class="helper-text">10日頃に給与明細が出たら「各口座・積立残高」→「給与一括分配」から金額を登録すると、ここにATM移動TODOが自動計算されます。</div>
+      </li>
+    `;
+    return;
+  }
+
+  const { items, withdrawTotal } = buildTodoItems(y, m);
 
   let completedCount = 0;
   items.forEach(item => {
@@ -1493,7 +1673,6 @@ function renderHistory() {
 
   const visibleItems = filtered.slice(0, historyVisibleLimit);
 
-  // 月ごとにグループ化
   const groups = new Map();
   visibleItems.forEach(item => {
     const ym = (item.date && item.date.length >= 7) ? item.date.slice(0, 7) : 'unknown';
@@ -1504,7 +1683,6 @@ function renderHistory() {
   });
 
   groups.forEach((items, ym) => {
-    // 月の小計は絞り込み結果の全件ベースで正確に集計
     const allMonthItems = filtered.filter(t => ((t.date && t.date.length >= 7) ? t.date.slice(0, 7) : 'unknown') === ym);
     const outSum = allMonthItems
       .filter(t => t.type === 'card' || t.type === 'withdraw')
@@ -1769,7 +1947,6 @@ function initApp() {
   setTxType('card');
   initFloatingNav();
 
-  // もらいもの・金券管理イベント
   document.getElementById('toggleGiftFormBtn').addEventListener('click', () => {
     document.getElementById('giftForm').classList.toggle('hidden');
   });
@@ -2042,6 +2219,7 @@ function initApp() {
     });
 
     todoState.monthKey = getCurrentMonthKey();
+    todoState.allocated = true;
     todoState.allocations = { ...map };
     todoState.checked = {};
     todoState.forceExpand = false;
@@ -2283,6 +2461,7 @@ function initApp() {
 
 function renderAll() {
   renderActionBanner();
+  renderPaceAnalysis();
   renderReconcileCard();
   renderAdvancePendingList();
   renderTodoList();

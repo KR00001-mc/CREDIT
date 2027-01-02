@@ -59,6 +59,18 @@ body {
   gap: 12px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 .header-eyebrow {
   font-size: 0.68rem;
   font-weight: 700;
@@ -178,6 +190,16 @@ body {
   color: var(--warning);
 }
 
+.badge-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.badge-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -277,6 +299,137 @@ body {
 .schedule-pill.shifted {
   background: var(--warning-bg);
   color: var(--warning);
+}
+
+/* 自由費 消費ペース分析 */
+.pace-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.pace-advice-box {
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  margin-bottom: 14px;
+}
+
+.pace-advice-box.good {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.pace-advice-box.neutral {
+  background: rgba(0, 113, 227, 0.08);
+  color: var(--primary);
+}
+
+.pace-advice-box.warn {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.pace-advice-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.pace-advice-desc {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.pace-bar-wrap {
+  margin-bottom: 14px;
+}
+
+.pace-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pace-bar-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  overflow: visible;
+}
+
+.pace-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.35s var(--ease), background-color 0.25s var(--ease);
+}
+
+.pace-bar-fill.good {
+  background: var(--success);
+}
+
+.pace-bar-fill.warn {
+  background: var(--danger);
+}
+
+.pace-bar-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2.5px;
+  background: #1d1d1f;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+.pace-metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pace-metric {
+  background: var(--surface-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pace-metric-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.pace-metric-val {
+  font-size: 1.28rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.pace-metric-val.plus {
+  color: var(--success);
+}
+
+.pace-metric-val.minus {
+  color: var(--danger);
+}
+
+.pace-metric-sub {
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 公式アプリ突合チェック */
@@ -984,7 +1137,7 @@ select:focus {
   margin-top: 8px;
 }
 
-/* Calendar (overflow fixed for mobile) */
+/* Calendar */
 .calendar-header {
   display: flex;
   justify-content: space-between;
@@ -1125,7 +1278,7 @@ select:focus {
   color: var(--text-secondary);
 }
 
-/* History (検索・月別フィルター・グループ表示対応) */
+/* History */
 .history-controls {
   display: flex;
   flex-direction: column;
@@ -1428,18 +1581,8 @@ select:focus {
     padding: 18px 16px;
   }
   .form-row,
-  .alloc-grid {
+  .alloc-grid,
+  .pace-metrics-grid {
     grid-template-columns: 1fr;
   }
-}
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.btn-link {
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
 }

@@ -33,6 +33,54 @@
         <div id="schedulePills" class="schedule-pills"></div>
       </section>
 
+      <!-- 1.2. 滋賀銀行（自由費）消費ペース分析 -->
+      <section id="sec-pace" class="card pace-card">
+        <div class="section-header">
+          <h2>自由費の消費ペース分析</h2>
+          <span id="paceStatusBadge" class="badge badge-sub">集計中</span>
+        </div>
+        <p id="pacePeriodText" class="helper-text mb-10">前月給料日〜今月給料日の前日</p>
+
+        <div id="paceAdviceBox" class="pace-advice-box neutral">
+          <div class="pace-advice-title" id="paceAdviceTitle">判定を計算中...</div>
+          <p class="pace-advice-desc" id="paceAdviceDesc"></p>
+        </div>
+
+        <div class="pace-bar-wrap">
+          <div class="pace-bar-labels">
+            <span id="paceUsedLabel">使用済: ¥0 (0%)</span>
+            <span id="paceTimeLabel">期間経過: 0 / 0日 (0%)</span>
+          </div>
+          <div class="pace-bar-track">
+            <div class="pace-bar-fill" id="paceUsedBar" style="width: 0%"></div>
+            <div class="pace-bar-marker" id="paceTimeMarker" style="left: 0%" title="理想の経過ライン"></div>
+          </div>
+        </div>
+
+        <div class="pace-metrics-grid">
+          <div class="pace-metric">
+            <span class="pace-metric-label">現在の残り予算</span>
+            <strong class="pace-metric-val" id="paceRemainingVal">¥0</strong>
+            <span class="pace-metric-sub" id="paceBudgetSub">予算 ¥0</span>
+          </div>
+          <div class="pace-metric">
+            <span class="pace-metric-label">理想ペースとの差</span>
+            <strong class="pace-metric-val" id="paceDiffVal">¥0</strong>
+            <span class="pace-metric-sub" id="paceIdealSub">今日時点の理想 ¥0</span>
+          </div>
+          <div class="pace-metric">
+            <span class="pace-metric-label">残りの1日許容額</span>
+            <strong class="pace-metric-val" id="paceDailyAllowVal">¥0</strong>
+            <span class="pace-metric-sub" id="paceDailyBaseSub">標準目安 ¥0 /日</span>
+          </div>
+          <div class="pace-metric">
+            <span class="pace-metric-label">給料日前の予想残高</span>
+            <strong class="pace-metric-val" id="paceProjectedEndVal">¥0</strong>
+            <span class="pace-metric-sub" id="paceCurrentRateSub">現ペース ¥0 /日</span>
+          </div>
+        </div>
+      </section>
+
       <!-- 1.5. 公式アプリ突合チェック -->
       <section id="sec-reconcile" class="card reconcile-card">
         <div class="section-header">
