@@ -1942,3 +1942,52 @@ select:focus {
     grid-template-columns: 1fr;
   }
 }
+/* スマホ幅での履歴カード崩れ修正 */
+@media (max-width: 600px) {
+  .history-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .history-info {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .history-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.4;
+  }
+
+  .history-meta {
+    display: block;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  .cat-tag-badge,
+  .advance-badge {
+    margin-left: 0;
+    white-space: nowrap;
+  }
+
+  .history-right {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+  }
+
+  .history-amount {
+    margin-right: auto; /* 金額だけ左端に配置 */
+    font-size: 1.05rem;
+  }
+}
