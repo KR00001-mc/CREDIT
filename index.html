@@ -3,16 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>クレカ＆口座管理</title>
+  <title>Balance Studio | クレカ＆口座管理</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="container">
     <header class="header">
       <div class="header-top">
-        <div>
-          <p class="header-eyebrow">PERSONAL FINANCE</p>
-          <h1>クレカ＆口座管理</h1>
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="brand-mark-svg">
+              <path d="M5 17V9M12 17V5M19 17v-6" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <p class="header-eyebrow">BALANCE STUDIO</p>
+            <h1 class="hero-title">クレカ＆口座管理</h1>
+          </div>
         </div>
         <div class="header-actions">
           <a href="https://docs.google.com/spreadsheets/d/1a6WTHpXXogB8-cF96C-MFflK_98nhlNLBclqzrPEIsY/edit?gid=1311177053#gid=1311177053" target="_blank" rel="noopener noreferrer" class="btn-outline-sm btn-link">シートを開く</a>
@@ -33,7 +40,7 @@
         <div id="schedulePills" class="schedule-pills"></div>
       </section>
 
-      <!-- 1.2. 滋賀銀行（自由費）消費ペース分析 -->
+      <!-- 1.2. 滋賀銀行（自由費）消費ペース分析＋カテゴリTOP3＋先月比 -->
       <section id="sec-pace" class="card pace-card">
         <div class="section-header">
           <h2>自由費の消費ペース分析</h2>
@@ -92,6 +99,35 @@
             <strong class="pace-metric-val" id="paceProjectedEndVal">¥0</strong>
             <span class="pace-metric-sub" id="paceCurrentRateSub">現ペース ¥0 /日</span>
           </div>
+        </div>
+
+        <!-- 先月比較（機能4） -->
+        <div id="paceMomBox" class="pace-mom-box">
+          <div class="mom-header">
+            <span class="pace-compare-title">先月サイクルとの比較（自由費）</span>
+            <span id="momBadge" class="badge badge-sub">集計中</span>
+          </div>
+          <div class="mom-grid">
+            <div class="mom-col">
+              <span class="mom-label">今サイクル支出</span>
+              <strong class="mom-val" id="momCurrentVal">¥0</strong>
+            </div>
+            <div class="mom-col">
+              <span class="mom-label">先サイクル支出</span>
+              <strong class="mom-val" id="momPrevVal">¥0</strong>
+            </div>
+            <div class="mom-col">
+              <span class="mom-label">差額</span>
+              <strong class="mom-val" id="momDiffVal">¥0</strong>
+            </div>
+          </div>
+          <p class="helper-text" id="momNoteText"></p>
+        </div>
+
+        <!-- カテゴリTOP3（機能3） -->
+        <div class="pace-cat-wrap">
+          <div class="pace-compare-title">今月の支出カテゴリ トップ3（自由費）</div>
+          <div id="paceTopCategories" class="cat-top-list"></div>
         </div>
 
         <!-- 日ごとの支出ミニ棒グラフ -->
@@ -227,6 +263,7 @@
 
         <form id="transactionForm" class="tx-form">
           <input type="hidden" id="txType" value="card">
+          <input type="hidden" id="txCategory" value="その他">
           <div class="form-row">
             <label>日付
               <input type="date" id="txDate" required>
@@ -243,6 +280,20 @@
               <input type="text" id="txMemo" placeholder="例: Amazon、JR切符など" required>
             </label>
           </div>
+
+          <!-- カテゴリ選択（支出・クレカ時のみ表示） -->
+          <div id="categoryWrap" class="category-wrap">
+            <span class="cat-picker-label">カテゴリ</span>
+            <div class="cat-pills" id="categoryPills">
+              <button type="button" class="cat-pill" data-cat="食費">食費</button>
+              <button type="button" class="cat-pill" data-cat="交通">交通</button>
+              <button type="button" class="cat-pill" data-cat="交際">交際</button>
+              <button type="button" class="cat-pill" data-cat="日用品">日用品</button>
+              <button type="button" class="cat-pill" data-cat="趣味">趣味</button>
+              <button type="button" class="cat-pill active" data-cat="その他">その他</button>
+            </div>
+          </div>
+
           <div id="cyclePreview" class="cycle-preview"></div>
 
           <!-- 立替オプション（クレカ時のみ表示） -->
@@ -339,7 +390,7 @@
       <section id="sec-calendar" class="card">
         <div class="calendar-header">
           <button type="button" class="btn-outline-sm" id="prevMonthBtn">前月</button>
-          <h2 id="calendarMonthTitle">2026年12月</h2>
+          <h2 id="calendarMonthTitle">2027年1月</h2>
           <div class="cal-header-right">
             <button type="button" class="btn-outline-sm" id="todayMonthBtn">今月</button>
             <button type="button" class="btn-outline-sm" id="nextMonthBtn">翌月</button>
@@ -366,7 +417,7 @@
         </div>
 
         <div class="history-controls">
-          <input type="search" id="searchHistory" class="history-search" placeholder="メモ・口座名で検索...">
+          <input type="search" id="searchHistory" class="history-search" placeholder="メモ・口座名・カテゴリで検索...">
           <div class="history-filter-row">
             <select id="filterHistoryMonth" class="filter-select">
               <option value="all">すべての月</option>
@@ -476,8 +527,8 @@
         <p>ソニー・ゆうちょ・関西みらい・借金返済枠でクレカ決済すると、給料日のATM移動TODOからその分が自動で差し引かれ、差額だけ移動すればOKになります。</p>
       </div>
       <div class="tutorial-step hidden" data-step="3">
-        <h4>3. 立替（回収待ち）の管理</h4>
-        <p>クレカ登録時に「立替あり」にチェックすると、締日内に入金予定の分だけ「実質使える額」に戻して計算されます。</p>
+        <h4>3. カテゴリ別TOP3＆先月比較</h4>
+        <p>登録時にカテゴリを選ぶと、自由費の消費ペース分析カード内で「今月よく使った項目トップ3」と「先サイクルとの差額」が自動表示されます。</p>
       </div>
       <div class="tutorial-step hidden" data-step="4">
         <h4>4. 公式アプリ突合チェック</h4>

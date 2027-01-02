@@ -65,11 +65,11 @@ const ACCOUNT_DEFS = [
 ];
 
 const INITIAL_HISTORY_SEED = [
-  { id: 101, type: 'income', date: '2026-10-15', account: 'saving', amount: 3, memo: '利子等（ゆうちょ銀行）', cycleKey: null, paid: true },
-  { id: 102, type: 'withdraw', date: '2026-10-25', account: 'saving', amount: 770, memo: 'サブスク引落（10月分）', cycleKey: null, paid: true },
-  { id: 103, type: 'withdraw', date: '2026-10-28', account: 'debt', amount: 529, memo: '新規借入（現金）', cycleKey: null, paid: true },
-  { id: 104, type: 'withdraw', date: '2026-10-30', account: 'debt', amount: 6900, memo: '新規借入（現金）', cycleKey: null, paid: true },
-  { id: 105, type: 'withdraw', date: '2026-11-25', account: 'saving', amount: 770, memo: 'サブスク引落（11月分）', cycleKey: null, paid: true }
+  { id: 101, type: 'income', date: '2026-10-15', account: 'saving', amount: 3, memo: '利子等（ゆうちょ銀行）', category: 'その他', cycleKey: null, paid: true },
+  { id: 102, type: 'withdraw', date: '2026-10-25', account: 'saving', amount: 770, memo: 'サブスク引落（10月分）', category: '趣味', cycleKey: null, paid: true },
+  { id: 103, type: 'withdraw', date: '2026-10-28', account: 'debt', amount: 529, memo: '新規借入（現金）', category: 'その他', cycleKey: null, paid: true },
+  { id: 104, type: 'withdraw', date: '2026-10-30', account: 'debt', amount: 6900, memo: '新規借入（現金）', category: 'その他', cycleKey: null, paid: true },
+  { id: 105, type: 'withdraw', date: '2026-11-25', account: 'saving', amount: 770, memo: 'サブスク引落（11月分）', category: '趣味', cycleKey: null, paid: true }
 ];
 
 const DEFAULT_ALLOCATIONS = {
@@ -376,11 +376,29 @@ function getCurrentSalaryPeriod(todayObj = new Date()) {
   const endDate = new Date(nextSalaryDate);
   endDate.setDate(endDate.getDate() - 1);
 
+  // 前月サイクル
+  const prevEndDate = new Date(startDate);
+  prevEndDate.setDate(prevEndDate.getDate() - 1);
+  const sY = startDate.getFullYear();
+  const sM = startDate.getMonth() + 1;
+  const pY = sM === 1 ? sY - 1 : sY;
+  const pM = sM === 1 ? 12 : sM - 1;
+  const prevStartDate = getActualSalaryDate(pY, pM).actual;
+
   const totalDays = diffDaysInclusive(startDate, endDate);
   const elapsedDays = Math.min(totalDays, diffDaysInclusive(startDate, today));
   const remainingDays = Math.max(1, totalDays - elapsedDays + 1);
 
-  return { startDate, endDate, nextSalaryDate, totalDays, elapsedDays, remainingDays };
+  return {
+    startDate,
+    endDate,
+    nextSalaryDate,
+    prevStartDate,
+    prevEndDate,
+    totalDays,
+    elapsedDays,
+    remainingDays
+  };
 }
 
 function formatMonthDayWithWeek(dateObj) {
@@ -651,6 +669,8 @@ function renderPaceAnalysis() {
   const period = getCurrentSalaryPeriod(new Date());
   const startStr = formatDateISO(period.startDate);
   const endStr = formatDateISO(period.endDate);
+  const prevStartStr = formatDateISO(period.prevStartDate);
+  const prevEndStr = formatDateISO(period.prevEndDate);
   const todayObj = new Date();
   const todayStr = formatDateISO(todayObj);
 
@@ -667,6 +687,17 @@ function renderPaceAnalysis() {
     const offset = (t.type === 'card' && isAdvanceOffsetEligible(t)) ? (t.advanceAmount || 0) : 0;
     return sum + Math.max(0, (Number(t.amount) || 0) - offset);
   }, 0);
+
+  const prevPeriodFreeSpent = transactions
+    .filter(t => {
+      if (t.account !== 'free') return false;
+      if (t.date < prevStartStr || t.date > prevEndStr) return false;
+      return t.type === 'card' || t.type === 'withdraw';
+    })
+    .reduce((sum, t) => {
+      const offset = (t.type === 'card' && isAdvanceOffsetEligible(t)) ? (t.advanceAmount || 0) : 0;
+      return sum + Math.max(0, (Number(t.amount) || 0) - offset);
+    }, 0);
 
   const periodFreeExtraIncome = transactions
     .filter(t => t.account === 'free' && t.type === 'income' && t.memo !== '給与分配加算' && t.date >= startStr && t.date <= endStr)
@@ -792,6 +823,71 @@ function renderPaceAnalysis() {
   projEl.textContent = `${projectedEndBalance >= 0 ? '' : '-'}${formatYen(Math.abs(projectedEndBalance))}`;
   projEl.className = `pace-metric-val ${projectedEndBalance < 0 ? 'minus' : 'plus'}`;
   document.getElementById('paceCurrentRateSub').textContent = `現ペース ${formatYen(currentDailyRate)} /日`;
+
+  // 機能4: 先月比較（MoM）
+  const momBadge = document.getElementById('momBadge');
+  const momDiffEl = document.getElementById('momDiffVal');
+  const momNoteEl = document.getElementById('momNoteText');
+  document.getElementById('momCurrentVal').textContent = formatYen(periodFreeSpent);
+  document.getElementById('momPrevVal').textContent = formatYen(prevPeriodFreeSpent);
+  momBadge.className = 'badge';
+  momDiffEl.className = 'mom-val';
+
+  if (prevPeriodFreeSpent === 0) {
+    momDiffEl.textContent = '比較待ち';
+    momBadge.classList.add('badge-sub');
+    momBadge.textContent = '先月データなし';
+    momNoteEl.textContent = `前サイクル（${formatMonthDayWithWeek(period.prevStartDate)}〜${formatMonthDayWithWeek(period.prevEndDate)}）の自由費支出が記録されると自動で差額比較します。`;
+  } else {
+    const momDiff = periodFreeSpent - prevPeriodFreeSpent;
+    const momPct = Math.round((Math.abs(momDiff) / prevPeriodFreeSpent) * 100);
+    if (momDiff <= 0) {
+      momDiffEl.textContent = `-${formatYen(Math.abs(momDiff))}`;
+      momDiffEl.classList.add('plus');
+      momBadge.classList.add('badge-success');
+      momBadge.textContent = `節約中 (-${momPct}%)`;
+      momNoteEl.textContent = `先月サイクルより ${formatYen(Math.abs(momDiff))} 抑えられています。`;
+    } else {
+      momDiffEl.textContent = `+${formatYen(momDiff)}`;
+      momDiffEl.classList.add('minus');
+      momBadge.classList.add('badge-danger');
+      momBadge.textContent = `増加中 (+${momPct}%)`;
+      momNoteEl.textContent = `先月サイクルより ${formatYen(momDiff)} 多く使っています。`;
+    }
+  }
+
+  // 機能3: カテゴリTOP3集計
+  const topCatEl = document.getElementById('paceTopCategories');
+  if (topCatEl) {
+    const catTotals = {};
+    periodFreeOutTxs.forEach(t => {
+      const cat = t.category || 'その他';
+      const offset = (t.type === 'card' && isAdvanceOffsetEligible(t)) ? (t.advanceAmount || 0) : 0;
+      const amt = Math.max(0, (Number(t.amount) || 0) - offset);
+      if (amt > 0) {
+        catTotals[cat] = (catTotals[cat] || 0) + amt;
+      }
+    });
+
+    const sortedCats = Object.entries(catTotals)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+
+    if (sortedCats.length === 0) {
+      topCatEl.innerHTML = '<p class="helper-text">この期間の自由費支出はまだありません。登録時にカテゴリを選ぶと自動でトップ3が表示されます。</p>';
+    } else {
+      const maxCat = sortedCats[0][1] || 1;
+      topCatEl.innerHTML = sortedCats.map(([cat, amt], idx) => {
+        const pct = Math.max(8, Math.round((amt / maxCat) * 100));
+        return `<div class="cat-top-row">
+          <span class="cat-rank ${idx === 0 ? 'r1' : ''}">${idx + 1}</span>
+          <span class="cat-name">${escapeHtml(cat)}</span>
+          <div class="cat-bar-track"><div class="cat-bar-fill" style="width: ${pct}%"></div></div>
+          <span class="cat-amount">${formatYen(amt)}</span>
+        </div>`;
+      }).join('');
+    }
+  }
 
   // 直近14日間のミニ棒グラフ
   const chartEl = document.getElementById('paceDailyChart');
@@ -1707,7 +1803,7 @@ function renderHistory() {
       if (filter === 'cashflow' && !(t.type === 'withdraw' || t.type === 'income')) return false;
       if (monthFilter !== 'all' && !(t.date && t.date.startsWith(monthFilter))) return false;
       if (keyword) {
-        const hay = `${t.memo || ''} ${formatAccountLabel(t.account)} ${t.date || ''}`.toLowerCase();
+        const hay = `${t.memo || ''} ${t.category || ''} ${formatAccountLabel(t.account)} ${t.date || ''}`.toLowerCase();
         if (!hay.includes(keyword)) return false;
       }
       return true;
@@ -1788,6 +1884,10 @@ function renderHistory() {
         sign = '+';
       }
 
+      const catBadge = (item.type !== 'income' && item.category)
+        ? `<span class="cat-tag-badge">${escapeHtml(item.category)}</span>`
+        : '';
+
       let advHtml = '';
       let advBtnHtml = '';
       if (item.type === 'card' && item.isAdvance && (item.advanceAmount || 0) > 0) {
@@ -1804,7 +1904,7 @@ function renderHistory() {
 
       li.innerHTML = `
         <div class="history-info">
-          <span class="history-title">${escapeHtml(item.memo)}${advHtml}</span>
+          <span class="history-title">${escapeHtml(item.memo)}${catBadge}${advHtml}</span>
           <span class="history-meta">${item.date} / ${formatAccountLabel(item.account)} / ${typeLabel}</span>
         </div>
         <div class="history-right">
@@ -1915,6 +2015,11 @@ function setTxType(type) {
     advWrap.classList.toggle('hidden', type !== 'card');
   }
 
+  const catWrap = document.getElementById('categoryWrap');
+  if (catWrap) {
+    catWrap.classList.toggle('hidden', type === 'income');
+  }
+
   updateCyclePreview();
   updateAdvancePreview();
 }
@@ -1995,6 +2100,15 @@ function initApp() {
     updateReconcileDiffView();
   });
 
+  // カテゴリピル選択
+  document.getElementById('categoryPills').addEventListener('click', e => {
+    const btn = e.target.closest('.cat-pill');
+    if (!btn) return;
+    document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('txCategory').value = btn.dataset.cat || 'その他';
+  });
+
   setTxType('card');
   initFloatingNav();
 
@@ -2032,6 +2146,7 @@ function initApp() {
         account,
         amount,
         memo: txMemo,
+        category: 'その他',
         cycleKey: null,
         paid: true
       });
@@ -2127,6 +2242,7 @@ function initApp() {
       account: targetAccount,
       amount: Number(target.amount),
       memo: txMemo,
+      category: 'その他',
       cycleKey: null,
       paid: true
     });
@@ -2263,6 +2379,7 @@ function initApp() {
           account: accId,
           amount: val,
           memo: '給与分配加算',
+          category: 'その他',
           cycleKey: null,
           paid: true
         });
@@ -2318,6 +2435,7 @@ function initApp() {
     const account = document.getElementById('txAccount').value;
     const amount = Number(document.getElementById('txAmount').value);
     const memo = document.getElementById('txMemo').value.trim();
+    const category = type === 'income' ? 'その他' : (document.getElementById('txCategory').value || 'その他');
 
     if (!date || amount <= 0 || !memo) return;
 
@@ -2350,6 +2468,7 @@ function initApp() {
       account,
       amount,
       memo,
+      category,
       cycleKey: type === 'card' ? getPaymentCycleKey(date) : null,
       paid: type !== 'card',
       isAdvance,
