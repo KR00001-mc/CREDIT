@@ -41,43 +41,63 @@
         </div>
         <p id="pacePeriodText" class="helper-text mb-10">前月給料日〜今月給料日の前日</p>
 
+        <!-- 半円ゲージ＋ステータス -->
+        <div class="pace-gauge-wrap">
+          <svg viewBox="0 0 220 124" class="pace-gauge-svg" aria-label="消費ペースゲージ">
+            <path d="M 20 108 A 90 90 0 0 1 200 108" class="gauge-track" />
+            <path id="paceGaugeArc" d="M 20 108 A 90 90 0 0 1 200 108" class="gauge-fill" pathLength="100" />
+            <line id="paceGaugeMarker" x1="110" y1="10" x2="110" y2="28" class="gauge-marker" />
+          </svg>
+          <div class="pace-gauge-center">
+            <span class="pace-gauge-label">現在の残り予算</span>
+            <strong class="pace-gauge-val" id="paceRemainingVal">¥0</strong>
+            <span class="pace-gauge-sub" id="paceBudgetSub">予算 ¥0</span>
+          </div>
+          <div class="pace-gauge-legend">
+            <span>使用率 <strong id="paceUsedPctLabel">0%</strong></span>
+            <span class="legend-sep">|</span>
+            <span><span class="legend-needle"></span>理想ライン <strong id="paceTimePctLabel">0%</strong></span>
+          </div>
+        </div>
+
         <div id="paceAdviceBox" class="pace-advice-box neutral">
           <div class="pace-advice-title" id="paceAdviceTitle">判定を計算中...</div>
           <p class="pace-advice-desc" id="paceAdviceDesc"></p>
         </div>
 
-        <div class="pace-bar-wrap">
-          <div class="pace-bar-labels">
-            <span id="paceUsedLabel">使用済: ¥0 (0%)</span>
-            <span id="paceTimeLabel">期間経過: 0 / 0日 (0%)</span>
+        <!-- 1日あたり比較バー -->
+        <div class="pace-compare-box">
+          <div class="pace-compare-title">1日あたりの使える額の比較</div>
+          <div class="compare-row">
+            <span class="compare-label">標準目安</span>
+            <div class="compare-track"><div class="compare-bar base" id="paceBaseDailyBar" style="width: 50%"></div></div>
+            <strong class="compare-val" id="paceDailyBaseSub">¥0</strong>
           </div>
-          <div class="pace-bar-track">
-            <div class="pace-bar-fill" id="paceUsedBar" style="width: 0%"></div>
-            <div class="pace-bar-marker" id="paceTimeMarker" style="left: 0%" title="理想の経過ライン"></div>
+          <div class="compare-row">
+            <span class="compare-label">残りの許容</span>
+            <div class="compare-track"><div class="compare-bar allow" id="paceAllowDailyBar" style="width: 50%"></div></div>
+            <strong class="compare-val" id="paceDailyAllowVal">¥0</strong>
           </div>
         </div>
 
+        <!-- 数値サマリー -->
         <div class="pace-metrics-grid">
-          <div class="pace-metric">
-            <span class="pace-metric-label">現在の残り予算</span>
-            <strong class="pace-metric-val" id="paceRemainingVal">¥0</strong>
-            <span class="pace-metric-sub" id="paceBudgetSub">予算 ¥0</span>
-          </div>
           <div class="pace-metric">
             <span class="pace-metric-label">理想ペースとの差</span>
             <strong class="pace-metric-val" id="paceDiffVal">¥0</strong>
             <span class="pace-metric-sub" id="paceIdealSub">今日時点の理想 ¥0</span>
           </div>
           <div class="pace-metric">
-            <span class="pace-metric-label">残りの1日許容額</span>
-            <strong class="pace-metric-val" id="paceDailyAllowVal">¥0</strong>
-            <span class="pace-metric-sub" id="paceDailyBaseSub">標準目安 ¥0 /日</span>
-          </div>
-          <div class="pace-metric">
             <span class="pace-metric-label">給料日前の予想残高</span>
             <strong class="pace-metric-val" id="paceProjectedEndVal">¥0</strong>
             <span class="pace-metric-sub" id="paceCurrentRateSub">現ペース ¥0 /日</span>
           </div>
+        </div>
+
+        <!-- 日ごとの支出ミニ棒グラフ -->
+        <div class="pace-spark-wrap">
+          <div class="pace-compare-title">直近の日別支出（自由費）</div>
+          <div id="paceDailyChart" class="pace-daily-chart"></div>
         </div>
       </section>
 

@@ -651,11 +651,12 @@ function renderPaceAnalysis() {
   const period = getCurrentSalaryPeriod(new Date());
   const startStr = formatDateISO(period.startDate);
   const endStr = formatDateISO(period.endDate);
+  const todayObj = new Date();
+  const todayStr = formatDateISO(todayObj);
 
   document.getElementById('pacePeriodText').textContent =
     `期間: ${formatMonthDayWithWeek(period.startDate)} 〜 ${formatMonthDayWithWeek(period.endDate)}（全${period.totalDays}日 / 残り${period.remainingDays}日）`;
 
-  // 滋賀銀行（自由費）の期間内クレカ（立替相殺反映）・即時出金を集計
   const periodFreeOutTxs = transactions.filter(t => {
     if (t.account !== 'free') return false;
     if (t.date < startStr || t.date > endStr) return false;
@@ -667,13 +668,10 @@ function renderPaceAnalysis() {
     return sum + Math.max(0, (Number(t.amount) || 0) - offset);
   }, 0);
 
-  // 期間内の臨時収入（給与分配加算は除く）
   const periodFreeExtraIncome = transactions
     .filter(t => t.account === 'free' && t.type === 'income' && t.memo !== '給与分配加算' && t.date >= startStr && t.date <= endStr)
     .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
-  // 予算ベース: 現在の「実質使える残高」＋「期間内に使った自由費」から逆算するため、
-  // 給与分配がまだでも既存残高ベースで即座に分析できる
   const unpaidFreeReserved = transactions
     .filter(t => t.type === 'card' && !t.paid && t.account === 'free')
     .reduce((sum, t) => {
@@ -684,28 +682,51 @@ function renderPaceAnalysis() {
   const currentUsable = (Number(accountBalances.free) || 0) - unpaidFreeReserved;
   const totalBudget = Math.max(0, currentUsable + periodFreeSpent);
 
-  const timeRatio = period.elapsedDays / period.totalDays;
+  const timeRatio = Math.min(1, Math.max(0, period.elapsedDays / period.totalDays));
   const usedRatio = totalBudget > 0 ? periodFreeSpent / totalBudget : (periodFreeSpent > 0 ? 1 : 0);
+  const clampedUsedRatio = Math.min(1, Math.max(0, usedRatio));
 
   const idealSpentSoFar = totalBudget * timeRatio;
   const idealRemaining = totalBudget - idealSpentSoFar;
-  const paceDiff = currentUsable - idealRemaining; // +なら余裕、-なら使いすぎ
+  const paceDiff = currentUsable - idealRemaining;
 
   const baseDailyBudget = totalBudget / period.totalDays;
   const currentDailyRate = periodFreeSpent / period.elapsedDays;
-  const dailyAllowance = currentUsable / period.remainingDays;
+  const dailyAllowance = Math.max(0, currentUsable / period.remainingDays);
   const projectedTotalSpend = currentDailyRate * period.totalDays;
   const projectedEndBalance = totalBudget - projectedTotalSpend;
+
+  // 半円ゲージの更新
+  const gaugeArc = document.getElementById('paceGaugeArc');
+  const gaugeMarker = document.getElementById('paceGaugeMarker');
+  if (gaugeArc) {
+    gaugeArc.style.strokeDashoffset = String(100 - clampedUsedRatio * 100);
+    gaugeArc.className.baseVal = 'gauge-fill';
+  }
+  if (gaugeMarker) {
+    const angle = Math.PI * (1 - timeRatio);
+    const cx = 110;
+    const cy = 108;
+    const rInner = 81;
+    const rOuter = 99;
+    gaugeMarker.setAttribute('x1', (cx + rInner * Math.cos(angle)).toFixed(1));
+    gaugeMarker.setAttribute('y1', (cy - rInner * Math.sin(angle)).toFixed(1));
+    gaugeMarker.setAttribute('x2', (cx + rOuter * Math.cos(angle)).toFixed(1));
+    gaugeMarker.setAttribute('y2', (cy - rOuter * Math.sin(angle)).toFixed(1));
+  }
+
+  document.getElementById('paceUsedPctLabel').textContent = `${Math.round(Math.min(999, usedRatio * 100))}%`;
+  document.getElementById('paceTimePctLabel').textContent = `${Math.round(timeRatio * 100)}%`;
 
   const badgeEl = document.getElementById('paceStatusBadge');
   const boxEl = document.getElementById('paceAdviceBox');
   const titleEl = document.getElementById('paceAdviceTitle');
   const descEl = document.getElementById('paceAdviceDesc');
-  const barFillEl = document.getElementById('paceUsedBar');
+  const allowBarEl = document.getElementById('paceAllowDailyBar');
 
   badgeEl.className = 'badge';
   boxEl.className = 'pace-advice-box';
-  barFillEl.className = 'pace-bar-fill';
+  if (allowBarEl) allowBarEl.className = 'compare-bar allow';
 
   if (totalBudget <= 0) {
     badgeEl.classList.add('badge-sub');
@@ -717,42 +738,43 @@ function renderPaceAnalysis() {
     badgeEl.classList.add('badge-danger');
     badgeEl.textContent = '予算オーバー';
     boxEl.classList.add('warn');
-    barFillEl.classList.add('warn');
+    if (gaugeArc) gaugeArc.className.baseVal = 'gauge-fill warn';
+    if (allowBarEl) allowBarEl.classList.add('warn');
     titleEl.textContent = '節約必須（すでに予算を超過しています）';
-    descEl.textContent = `次回給料日（${formatMonthDayWithWeek(period.nextSalaryDate)}）まで残り${period.remainingDays}日あります。これ以上の出費は控え、${formatYen(Math.abs(currentUsable))}の補填または翌月予算での調整が必要です。`;
+    descEl.textContent = `次回給料日（${formatMonthDayWithWeek(period.nextSalaryDate)}）まで残り${period.remainingDays}日です。これ以上の出費は控えましょう。`;
   } else if (paceDiff >= totalBudget * 0.1) {
     badgeEl.classList.add('badge-success');
     badgeEl.textContent = '使ってOK';
     boxEl.classList.add('good');
-    barFillEl.classList.add('good');
+    if (gaugeArc) gaugeArc.className.baseVal = 'gauge-fill good';
+    if (allowBarEl) allowBarEl.classList.add('good');
     titleEl.textContent = '使ってOK（理想ペースより余裕あり）';
-    descEl.textContent = `理想より ${formatYen(paceDiff)} 多く残っています。このままなら給料日前に約 ${formatYen(Math.max(0, projectedEndBalance))} 余るペースです。1日あたり ${formatYen(dailyAllowance)} まで使えます。`;
+    descEl.textContent = `理想より ${formatYen(paceDiff)} 多く残っています。1日あたり ${formatYen(dailyAllowance)} まで使えます。`;
   } else if (paceDiff >= -totalBudget * 0.08) {
     badgeEl.classList.add('badge');
     badgeEl.textContent = '普通でOK';
     boxEl.classList.add('neutral');
     titleEl.textContent = '普通でOK（ほぼ理想ペース）';
-    descEl.textContent = `期間の${Math.round(timeRatio * 100)}%が経過し、使用率は${Math.round(usedRatio * 100)}%です。明日からは1日あたり ${formatYen(dailyAllowance)} を目安に使えば給料日まで問題なく持ちます。`;
+    descEl.textContent = `期間の${Math.round(timeRatio * 100)}%が経過し、使用率は${Math.round(usedRatio * 100)}%です。明日からは1日 ${formatYen(dailyAllowance)} が目安です。`;
   } else {
     badgeEl.classList.add('badge-danger');
     badgeEl.textContent = '節約推奨';
     boxEl.classList.add('warn');
-    barFillEl.classList.add('warn');
+    if (gaugeArc) gaugeArc.className.baseVal = 'gauge-fill warn';
+    if (allowBarEl) allowBarEl.classList.add('warn');
     titleEl.textContent = '節約推奨（減るペースが速いです）';
-    descEl.textContent = `理想より ${formatYen(Math.abs(paceDiff))} 早く減っています。このままのペース（${formatYen(currentDailyRate)}/日）だと給料日前に ${formatYen(Math.abs(projectedEndBalance))} ${projectedEndBalance < 0 ? '不足' : 'しか残らない'}見込みです。明日からは1日 ${formatYen(dailyAllowance)} 以内に抑えましょう。`;
+    descEl.textContent = `理想より ${formatYen(Math.abs(paceDiff))} 早く減っています。明日からは1日 ${formatYen(dailyAllowance)} 以内に抑えましょう。`;
   }
 
-  document.getElementById('paceUsedLabel').textContent =
-    `使用済: ${formatYen(periodFreeSpent)} (${Math.round(Math.min(999, usedRatio * 100))}%)`;
-  document.getElementById('paceTimeLabel').textContent =
-    `期間経過: ${period.elapsedDays} / ${period.totalDays}日 (${Math.round(timeRatio * 100)}%)`;
-
-  barFillEl.style.width = `${Math.min(100, Math.max(0, usedRatio * 100))}%`;
-  document.getElementById('paceTimeMarker').style.left = `${Math.min(100, Math.max(0, timeRatio * 100))}%`;
+  // 1日比較バー
+  const maxDaily = Math.max(1, baseDailyBudget, dailyAllowance);
+  const baseBarEl = document.getElementById('paceBaseDailyBar');
+  if (baseBarEl) baseBarEl.style.width = `${Math.round((baseDailyBudget / maxDaily) * 100)}%`;
+  if (allowBarEl) allowBarEl.style.width = `${Math.round((dailyAllowance / maxDaily) * 100)}%`;
 
   const remEl = document.getElementById('paceRemainingVal');
   remEl.textContent = formatYen(currentUsable);
-  remEl.className = `pace-metric-val ${currentUsable < 0 ? 'minus' : ''}`;
+  remEl.className = `pace-gauge-val ${currentUsable < 0 ? 'minus' : ''}`;
   document.getElementById('paceBudgetSub').textContent =
     periodFreeExtraIncome > 0
       ? `予算 ${formatYen(totalBudget)}（うち臨時+${formatYen(periodFreeExtraIncome)}）`
@@ -763,13 +785,42 @@ function renderPaceAnalysis() {
   diffEl.className = `pace-metric-val ${paceDiff >= 0 ? 'plus' : 'minus'}`;
   document.getElementById('paceIdealSub').textContent = `今日時点の理想残 ${formatYen(idealRemaining)}`;
 
-  document.getElementById('paceDailyAllowVal').textContent = formatYen(Math.max(0, dailyAllowance));
-  document.getElementById('paceDailyBaseSub').textContent = `標準目安 ${formatYen(baseDailyBudget)} /日`;
+  document.getElementById('paceDailyAllowVal').textContent = `${formatYen(dailyAllowance)} /日`;
+  document.getElementById('paceDailyBaseSub').textContent = `${formatYen(baseDailyBudget)} /日`;
 
   const projEl = document.getElementById('paceProjectedEndVal');
   projEl.textContent = `${projectedEndBalance >= 0 ? '' : '-'}${formatYen(Math.abs(projectedEndBalance))}`;
   projEl.className = `pace-metric-val ${projectedEndBalance < 0 ? 'minus' : 'plus'}`;
   document.getElementById('paceCurrentRateSub').textContent = `現ペース ${formatYen(currentDailyRate)} /日`;
+
+  // 直近14日間のミニ棒グラフ
+  const chartEl = document.getElementById('paceDailyChart');
+  if (chartEl) {
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+      const dObj = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate() - i);
+      const dStr = formatDateISO(dObj);
+      const amt = periodFreeOutTxs
+        .filter(t => t.date === dStr)
+        .reduce((sum, t) => {
+          const offset = (t.type === 'card' && isAdvanceOffsetEligible(t)) ? (t.advanceAmount || 0) : 0;
+          return sum + Math.max(0, (Number(t.amount) || 0) - offset);
+        }, 0);
+      days.push({ label: dObj.getDate(), amt, isToday: dStr === todayStr });
+    }
+    const maxAmt = Math.max(baseDailyBudget || 1, ...days.map(d => d.amt));
+    chartEl.innerHTML = days.map(d => {
+      const pct = d.amt > 0 ? Math.max(10, Math.round((d.amt / maxAmt) * 100)) : 4;
+      let cls = 'spark-bar';
+      if (d.amt === 0) cls += ' zero';
+      else if (d.amt > baseDailyBudget && baseDailyBudget > 0) cls += ' over';
+      else if (d.isToday) cls += ' today';
+      return `<div class="spark-col" title="${d.label}日: ${formatYen(d.amt)}">
+        <div class="${cls}" style="height: ${pct}%"></div>
+        <span class="spark-day">${d.label}</span>
+      </div>`;
+    }).join('');
+  }
 }
 
 function applyDailyLayoutPriority() {
