@@ -379,7 +379,6 @@ function getCurrentSalaryPeriod(todayObj = new Date()) {
   const endDate = new Date(nextSalaryDate);
   endDate.setDate(endDate.getDate() - 1);
 
-  // 前月サイクル
   const prevEndDate = new Date(startDate);
   prevEndDate.setDate(prevEndDate.getDate() - 1);
   const sY = startDate.getFullYear();
@@ -540,6 +539,38 @@ function getTargetPayCycleForSalary(year, month) {
     payMonth -= 12;
   }
   return `${payYear}-${String(payMonth).padStart(2, '0')}`;
+}
+
+// 滋賀銀行（自由費＋マクド）の実質繰越残高を計算
+function getShigaUsableCarryover() {
+  const unpaidCardTxs = transactions.filter(t => t.type === 'card' && !t.paid);
+  const reserved = { free: 0, mc: 0 };
+
+  unpaidCardTxs.forEach(t => {
+    if (t.account !== 'free' && t.account !== 'mc') return;
+    const offset = isAdvanceOffsetEligible(t) ? (t.advanceAmount || 0) : 0;
+    reserved[t.account] += Math.max(0, (Number(t.amount) || 0) - offset);
+  });
+
+  const freeUsable = (Number(accountBalances.free) || 0) - reserved.free;
+  const mcUsable = (Number(accountBalances.mc) || 0) - reserved.mc;
+
+  return {
+    freeUsable,
+    mcUsable,
+    totalUsable: freeUsable + mcUsable,
+    reserved
+  };
+}
+
+function updateCarryoverPreview() {
+  const totalEl = document.getElementById('carryoverTotalVal');
+  const subEl = document.getElementById('carryoverBreakdownText');
+  if (!totalEl || !subEl) return;
+
+  const { freeUsable, mcUsable, totalUsable } = getShigaUsableCarryover();
+  totalEl.textContent = formatYen(totalUsable);
+  subEl.textContent = `自由費 ${formatYen(freeUsable)} ＋ マクド ${formatYen(mcUsable)}（未引落クレカ差し引き後）`;
 }
 
 function buildTodoItems(y, m) {
@@ -703,7 +734,7 @@ function renderPaceAnalysis() {
     }, 0);
 
   const periodFreeExtraIncome = transactions
-    .filter(t => t.account === 'free' && t.type === 'income' && t.memo !== '給与分配加算' && t.date >= startStr && t.date <= endStr)
+    .filter(t => t.account === 'free' && t.type === 'income' && !t.memo.startsWith('給与分配') && t.date >= startStr && t.date <= endStr)
     .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
   const unpaidFreeReserved = transactions
@@ -730,7 +761,6 @@ function renderPaceAnalysis() {
   const projectedTotalSpend = currentDailyRate * period.totalDays;
   const projectedEndBalance = totalBudget - projectedTotalSpend;
 
-  // 半円ゲージの更新
   const gaugeArc = document.getElementById('paceGaugeArc');
   const gaugeMarker = document.getElementById('paceGaugeMarker');
   if (gaugeArc) {
@@ -800,7 +830,6 @@ function renderPaceAnalysis() {
     descEl.textContent = `理想より ${formatYen(Math.abs(paceDiff))} 早く減っています。明日からは1日 ${formatYen(dailyAllowance)} 以内に抑えましょう。`;
   }
 
-  // 1日比較バー
   const maxDaily = Math.max(1, baseDailyBudget, dailyAllowance);
   const baseBarEl = document.getElementById('paceBaseDailyBar');
   if (baseBarEl) baseBarEl.style.width = `${Math.round((baseDailyBudget / maxDaily) * 100)}%`;
@@ -827,7 +856,6 @@ function renderPaceAnalysis() {
   projEl.className = `pace-metric-val ${projectedEndBalance < 0 ? 'minus' : 'plus'}`;
   document.getElementById('paceCurrentRateSub').textContent = `現ペース ${formatYen(currentDailyRate)} /日`;
 
-  // 機能4: 先月比較（MoM）
   const momBadge = document.getElementById('momBadge');
   const momDiffEl = document.getElementById('momDiffVal');
   const momNoteEl = document.getElementById('momNoteText');
@@ -859,7 +887,6 @@ function renderPaceAnalysis() {
     }
   }
 
-  // 機能3: カテゴリTOP3集計
   const topCatEl = document.getElementById('paceTopCategories');
   if (topCatEl) {
     const catTotals = {};
@@ -892,7 +919,6 @@ function renderPaceAnalysis() {
     }
   }
 
-  // 直近14日間のミニ棒グラフ
   const chartEl = document.getElementById('paceDailyChart');
   if (chartEl) {
     const days = [];
@@ -1466,7 +1492,7 @@ function getEventsForDate(dateStr) {
     events.push({
       type: 'memo',
       shortLabel: '明細確認',
-      title: '給与明細確認目安日（給与一括分配ボタンから予算加算）'
+      title: '給与明細確認目安日（給与一括分配ボタンから予算更新）'
     });
   }
 
@@ -1519,7 +1545,7 @@ function renderActionBanner() {
 
   if (today.getTime() <= cardPayInfo.actual.getTime()) {
     titleEl.textContent = `【引落待機】${formatMonthDayWithWeek(cardPayInfo.actual)}の引き落とし＆給与明細確認期間`;
-    descEl.textContent = '10日頃に給与明細が出たら「給与一括分配」で加算し、引き落とし完了後に精算ボタンを押してください。';
+    descEl.textContent = '10日頃に給与明細が出たら「給与一括分配」で更新し、引き落とし完了後に精算ボタンを押してください。';
   } else if (today.getTime() < salaryInfo.actual.getTime()) {
     titleEl.textContent = `【給料日直前】${formatMonthDayWithWeek(salaryInfo.actual)}に給与振込`;
     descEl.textContent = `給料日翌日以降に滋賀銀行ATMから引き出し、各行ATMへ入金します。${salaryInfo.isShifted ? '（※給料日は前倒しですが、クレカ締め日は15日です）' : ''}`;
@@ -1677,6 +1703,8 @@ function renderAccounts() {
     `;
     listEl.appendChild(card);
   });
+
+  updateCarryoverPreview();
 }
 
 function renderCalendar() {
@@ -2127,7 +2155,6 @@ function initApp() {
     updateReconcileDiffView();
   });
 
-  // カテゴリピル選択
   document.getElementById('categoryPills').addEventListener('click', e => {
     const btn = e.target.closest('.cat-pill');
     if (!btn) return;
@@ -2356,7 +2383,6 @@ function initApp() {
     renderAll();
   });
 
-  // 履歴タグ変更モーダル
   document.getElementById('closeCategoryEditBtn').addEventListener('click', closeCategoryEditModal);
   document.getElementById('cancelCategoryEditBtn').addEventListener('click', closeCategoryEditModal);
 
@@ -2388,16 +2414,20 @@ function initApp() {
   document.getElementById('toggleSalaryAllocBtn').addEventListener('click', () => {
     const form = document.getElementById('salaryAllocForm');
     form.classList.toggle('hidden');
-    if (!form.classList.contains('hidden') && todoState.allocations) {
-      document.getElementById('allocFree').value = todoState.allocations.free;
-      document.getElementById('allocMc').value = todoState.allocations.mc;
-      document.getElementById('allocTravel').value = todoState.allocations.travel;
-      document.getElementById('allocDebt').value = todoState.allocations.debt;
-      document.getElementById('allocNisa').value = todoState.allocations.nisa;
-      document.getElementById('allocSaving').value = todoState.allocations.saving;
+    if (!form.classList.contains('hidden')) {
+      updateCarryoverPreview();
+      if (todoState.allocations) {
+        document.getElementById('allocFree').value = todoState.allocations.free;
+        document.getElementById('allocMc').value = todoState.allocations.mc;
+        document.getElementById('allocTravel').value = todoState.allocations.travel;
+        document.getElementById('allocDebt').value = todoState.allocations.debt;
+        document.getElementById('allocNisa').value = todoState.allocations.nisa;
+        document.getElementById('allocSaving').value = todoState.allocations.saving;
+      }
     }
   });
 
+  // 給与一括分配（滋賀銀行は上書き、他口座は加算）
   document.getElementById('salaryAllocForm').addEventListener('submit', e => {
     e.preventDefault();
     const map = {
@@ -2410,15 +2440,47 @@ function initApp() {
     };
 
     const date = document.getElementById('txDate').value || formatDateISO(new Date());
-    let totalAdded = 0;
+    const { reserved } = getShigaUsableCarryover();
 
-    Object.keys(map).forEach(accId => {
+    // 滋賀銀行（自由費・マクド）は、繰越込みの新予算＋未引落クレカ予約額で上書き（二重計上防止）
+    accountBalances.free = map.free + reserved.free;
+    accountBalances.mc = map.mc + reserved.mc;
+
+    // 履歴ログ（自由費・マクド）
+    transactions.push({
+      id: Date.now() + 1,
+      type: 'income',
+      date,
+      account: 'free',
+      amount: map.free,
+      memo: '給与分配（新予算上書き）',
+      category: 'その他',
+      cycleKey: null,
+      paid: true
+    });
+    if (map.mc > 0) {
+      transactions.push({
+        id: Date.now() + 2,
+        type: 'income',
+        date,
+        account: 'mc',
+        amount: map.mc,
+        memo: '給与分配（新予算上書き）',
+        category: 'その他',
+        cycleKey: null,
+        paid: true
+      });
+    }
+
+    // 他4口座はこれまで通り累計残高に加算
+    let addedOthers = 0;
+    SHEET_TARGET_ACCOUNTS.forEach((accId, idx) => {
       const val = map[accId];
       if (val > 0) {
         accountBalances[accId] = (accountBalances[accId] || 0) + val;
-        totalAdded += val;
+        addedOthers += val;
         transactions.push({
-          id: Date.now() + Math.floor(Math.random() * 1000),
+          id: Date.now() + 10 + idx,
           type: 'income',
           date,
           account: accId,
@@ -2438,24 +2500,22 @@ function initApp() {
     todoState.forceExpand = false;
     saveTodoState();
 
-    if (totalAdded > 0) {
-      saveAccounts();
-      saveTransactions();
-      syncToSpreadsheet({
-        action: 'salary_alloc',
-        yearMonth: formatYearMonthForSheet(date),
-        allocations: {
-          travel: map.travel,
-          debt: map.debt,
-          nisa: map.nisa,
-          saving: map.saving
-        }
-      });
-      pushFullStateToCloud();
-      document.getElementById('salaryAllocForm').classList.add('hidden');
-      renderAll();
-      alert(`合計 ${formatYen(totalAdded)} を各口座の残高に加算し、スプレッドシートへの同期とATM移動TODOの更新を行いました。`);
-    }
+    saveAccounts();
+    saveTransactions();
+    syncToSpreadsheet({
+      action: 'salary_alloc',
+      yearMonth: formatYearMonthForSheet(date),
+      allocations: {
+        travel: map.travel,
+        debt: map.debt,
+        nisa: map.nisa,
+        saving: map.saving
+      }
+    });
+    pushFullStateToCloud();
+    document.getElementById('salaryAllocForm').classList.add('hidden');
+    renderAll();
+    alert(`滋賀銀行（自由費 ${formatYen(map.free)} / マクド ${formatYen(map.mc)}）を新予算で更新し、他口座へ合計 ${formatYen(addedOthers)} を加算しました。スプレッドシート同期とATM移動TODOの更新も完了です。`);
   });
 
   document.getElementById('accountList').addEventListener('click', e => {

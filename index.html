@@ -218,16 +218,25 @@
         </div>
 
         <form id="salaryAllocForm" class="alloc-form hidden">
-          <p class="helper-text mb-10">給与振込日（15日）の予算を各口座に加算し、スプレッドシートへ同期＆ATM移動TODOを自動計算します。</p>
-          <div class="alloc-grid">
-            <label>自由費（滋賀）<input type="number" id="allocFree" min="0" value="27194"></label>
-            <label>マクド（滋賀）<input type="number" id="allocMc" min="0" value="3000"></label>
-            <label>海外旅行（ソニー）<input type="number" id="allocTravel" min="0" value="25000"></label>
-            <label>父親借金返済（現金）<input type="number" id="allocDebt" min="0" value="20000"></label>
-            <label>NISA積立（関西みらい）<input type="number" id="allocNisa" min="0" value="10000"></label>
-            <label>普通貯金（ゆうちょ）<input type="number" id="allocSaving" min="0" value="6000"></label>
+          <!-- スプレッドシート入力用：現在の繰越実質残高 -->
+          <div class="carryover-box">
+            <div class="carryover-header">
+              <span class="carryover-title">シート入力用：滋賀銀行の繰越実質残高</span>
+              <strong class="carryover-total" id="carryoverTotalVal">¥0</strong>
+            </div>
+            <p class="carryover-sub" id="carryoverBreakdownText">自由費 ¥0 ＋ マクド ¥0（未引落クレカ差し引き後）</p>
+            <p class="carryover-note">※下の「自由費・マクド」は繰越込みの<strong>新予算で上書き</strong>（二重計上防止）、その他4口座は累計へ<strong>加算（＋）</strong>します。</p>
           </div>
-          <button type="submit" class="btn btn-success btn-block mt-16">この内容で残高加算＆シート同期</button>
+
+          <div class="alloc-grid">
+            <label>自由費（滋賀・上書き）<input type="number" id="allocFree" min="0" value="27194"></label>
+            <label>マクド（滋賀・上書き）<input type="number" id="allocMc" min="0" value="3000"></label>
+            <label>海外旅行（ソニー・加算）<input type="number" id="allocTravel" min="0" value="25000"></label>
+            <label>父親借金返済（現金・加算）<input type="number" id="allocDebt" min="0" value="20000"></label>
+            <label>NISA積立（関西みらい・加算）<input type="number" id="allocNisa" min="0" value="10000"></label>
+            <label>普通貯金（ゆうちょ・加算）<input type="number" id="allocSaving" min="0" value="6000"></label>
+          </div>
+          <button type="submit" class="btn btn-success btn-block mt-16">この内容で残高更新＆シート同期</button>
         </form>
 
         <div id="accountList" class="account-list"></div>
