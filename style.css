@@ -1903,6 +1903,31 @@ select:focus {
   margin-top: 16px;
 }
 
+.cat-edit-btn {
+  background: rgba(0, 113, 227, 0.08);
+  color: var(--primary);
+  border: none;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cat-edit-btn:hover {
+  background: rgba(0, 113, 227, 0.14);
+}
+
+.modal-cat-pills {
+  margin-top: 8px;
+  gap: 8px;
+}
+
+.modal-cat-pills .cat-pill {
+  padding: 8px 14px;
+  font-size: 0.84rem;
+}
+
 @media (max-width: 480px) {
   body {
     padding: 16px 12px calc(120px + env(safe-area-inset-bottom, 0px));

@@ -874,7 +874,7 @@ function renderPaceAnalysis() {
       .slice(0, 3);
 
     if (sortedCats.length === 0) {
-      topCatEl.innerHTML = '<p class="helper-text">この期間の自由費支出はまだありません。登録時にカテゴリを選ぶと自動でトップ3が表示されます。</p>';
+      topCatEl.innerHTML = '<p class="helper-text">この期間の自由費支出はまだありません。登録時や履歴の「タグ」からカテゴリを選ぶと自動でトップ3が表示されます。</p>';
     } else {
       const maxCat = sortedCats[0][1] || 1;
       topCatEl.innerHTML = sortedCats.map(([cat, amt], idx) => {
@@ -1246,6 +1246,25 @@ function openAdvanceEditModal(txId) {
 
 function closeAdvanceEditModal() {
   document.getElementById('advanceEditModal').classList.add('hidden');
+}
+
+function openCategoryEditModal(txId) {
+  const target = transactions.find(t => t.id === txId);
+  if (!target) return;
+
+  document.getElementById('editCatTxId').value = target.id;
+  document.getElementById('editCatTitleText').textContent = `${target.date} / ${target.memo}（${formatYen(target.amount)}）`;
+  const currentCat = target.category || 'その他';
+
+  document.querySelectorAll('#editCategoryPills .cat-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.cat === currentCat);
+  });
+
+  document.getElementById('categoryEditModal').classList.remove('hidden');
+}
+
+function closeCategoryEditModal() {
+  document.getElementById('categoryEditModal').classList.add('hidden');
 }
 
 function updateEditAdvancePreview() {
@@ -1888,6 +1907,10 @@ function renderHistory() {
         ? `<span class="cat-tag-badge">${escapeHtml(item.category)}</span>`
         : '';
 
+      const catBtnHtml = item.type !== 'income'
+        ? `<button type="button" class="cat-edit-btn" data-id="${item.id}">タグ</button>`
+        : '';
+
       let advHtml = '';
       let advBtnHtml = '';
       if (item.type === 'card' && item.isAdvance && (item.advanceAmount || 0) > 0) {
@@ -1910,6 +1933,7 @@ function renderHistory() {
         <div class="history-right">
           <span class="history-amount ${amountClass}">${sign}${formatYen(item.amount)}</span>
           ${advBtnHtml}
+          ${catBtnHtml}
           <button type="button" class="delete-btn" data-id="${item.id}">削除</button>
         </div>
       `;
@@ -2104,7 +2128,7 @@ function initApp() {
   document.getElementById('categoryPills').addEventListener('click', e => {
     const btn = e.target.closest('.cat-pill');
     if (!btn) return;
-    document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('#categoryPills .cat-pill').forEach(p => p.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('txCategory').value = btn.dataset.cat || 'その他';
   });
@@ -2329,6 +2353,24 @@ function initApp() {
     renderAll();
   });
 
+  // 履歴タグ変更モーダル
+  document.getElementById('closeCategoryEditBtn').addEventListener('click', closeCategoryEditModal);
+  document.getElementById('cancelCategoryEditBtn').addEventListener('click', closeCategoryEditModal);
+
+  document.getElementById('editCategoryPills').addEventListener('click', e => {
+    const btn = e.target.closest('.cat-pill');
+    if (!btn) return;
+    const txId = Number(document.getElementById('editCatTxId').value);
+    const target = transactions.find(t => t.id === txId);
+    if (!target) return;
+
+    target.category = btn.dataset.cat || 'その他';
+    saveTransactions();
+    pushFullStateToCloud();
+    closeCategoryEditModal();
+    renderAll();
+  });
+
   document.getElementById('resetTodoBtn').addEventListener('click', () => {
     if (confirm('今月のATM移動TODOのチェック状態をすべて未完了に戻しますか？')) {
       todoState.checked = {};
@@ -2499,6 +2541,12 @@ function initApp() {
     if (e.target.classList.contains('advance-done-btn')) {
       const id = Number(e.target.dataset.id);
       completeAdvanceTransaction(id);
+      return;
+    }
+
+    if (e.target.classList.contains('cat-edit-btn')) {
+      const id = Number(e.target.dataset.id);
+      openCategoryEditModal(id);
       return;
     }
 
