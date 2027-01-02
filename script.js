@@ -67,8 +67,8 @@ const ACCOUNT_DEFS = [
 const INITIAL_HISTORY_SEED = [
   { id: 101, type: 'income', date: '2026-10-15', account: 'saving', amount: 3, memo: '利子等（ゆうちょ銀行）', category: 'その他', cycleKey: null, paid: true },
   { id: 102, type: 'withdraw', date: '2026-10-25', account: 'saving', amount: 770, memo: 'サブスク引落（10月分）', category: '趣味', cycleKey: null, paid: true },
-  { id: 103, type: 'withdraw', date: '2026-10-28', account: 'debt', amount: 529, memo: '新規借入（現金）', category: 'その他', cycleKey: null, paid: true },
-  { id: 104, type: 'withdraw', date: '2026-10-30', account: 'debt', amount: 6900, memo: '新規借入（現金）', category: 'その他', cycleKey: null, paid: true },
+  { id: 103, type: 'withdraw', date: '2026-10-28', account: 'debt', amount: 529, memo: '新規借入（現金）', category: '借入', cycleKey: null, paid: true },
+  { id: 104, type: 'withdraw', date: '2026-10-30', account: 'debt', amount: 6900, memo: '新規借入（現金）', category: '借入', cycleKey: null, paid: true },
   { id: 105, type: 'withdraw', date: '2026-11-25', account: 'saving', amount: 770, memo: 'サブスク引落（11月分）', category: '趣味', cycleKey: null, paid: true }
 ];
 
@@ -136,7 +136,7 @@ async function pullFullStateFromCloud() {
         localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accountBalances));
       }
       if (Array.isArray(data.transactions)) {
-        transactions = data.transactions;
+        transactions = data.transactions.map(t => (t.category === '交際' ? { ...t, category: '遊興費' } : t));
         localStorage.setItem(STORAGE_KEY_TXS, JSON.stringify(transactions));
       }
       if (Array.isArray(data.gifts)) {
@@ -182,7 +182,10 @@ function saveAccounts() {
 
 function loadTransactions() {
   const saved = localStorage.getItem(STORAGE_KEY_TXS);
-  if (saved) return JSON.parse(saved);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    return parsed.map(t => (t.category === '交際' ? { ...t, category: '遊興費' } : t));
+  }
   localStorage.setItem(STORAGE_KEY_TXS, JSON.stringify(INITIAL_HISTORY_SEED));
   return [...INITIAL_HISTORY_SEED];
 }
